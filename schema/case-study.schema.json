@@ -1,0 +1,940 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "schema": {
+      "type": "string",
+      "const": "case-study/1"
+    },
+    "id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "lang": {
+      "default": "en",
+      "type": "string"
+    },
+    "sourceNotes": {
+      "description": "Raw material from the author (notes, excerpts, numbers). Never rendered. Draw content from here; do not invent.",
+      "type": "string"
+    },
+    "frame": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "default": "",
+          "description": "Says what was done and why it mattered: impact + scope + product.",
+          "type": "string"
+        },
+        "subtitle": {
+          "description": "One line: what the product is or what the project was.",
+          "type": "string"
+        },
+        "hero": {
+          "description": "A final-design \"spoiler\". Alt text required.",
+          "type": "object",
+          "properties": {
+            "src": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Path or URL of the image."
+            },
+            "alt": {
+              "type": "string",
+              "description": "Describes the image for people who cannot see it: what it shows and why it matters. Empty only when decorative is true."
+            },
+            "width": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991,
+              "description": "Intrinsic width in pixels. Prevents layout shift."
+            },
+            "height": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991,
+              "description": "Intrinsic height in pixels. Prevents layout shift."
+            },
+            "decorative": {
+              "description": "True only if the image adds no information.",
+              "type": "boolean"
+            },
+            "caption": {
+              "default": "",
+              "description": "Tells the reader what to look at. Every image needs one.",
+              "type": "string"
+            },
+            "fit": {
+              "default": "fit",
+              "description": "\"fit\" (default) shows the whole image. \"banner\" crops it to a wide banner so the opening screen stays short; use only when the middle or a chosen area of the image carries the message.",
+              "type": "string",
+              "enum": [
+                "fit",
+                "banner"
+              ]
+            },
+            "focus": {
+              "default": {
+                "x": 50,
+                "y": 50
+              },
+              "description": "The point to keep in view when fit is \"banner\". Ignored for \"fit\".",
+              "type": "object",
+              "properties": {
+                "x": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 100,
+                  "description": "Percent from the left edge, 0 to 100."
+                },
+                "y": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 100,
+                  "description": "Percent from the top edge, 0 to 100."
+                }
+              },
+              "required": [
+                "x",
+                "y"
+              ]
+            }
+          },
+          "required": [
+            "src",
+            "alt",
+            "width",
+            "height"
+          ]
+        },
+        "meta": {
+          "default": {},
+          "type": "object",
+          "properties": {
+            "role": {
+              "description": "Your role title.",
+              "type": "string"
+            },
+            "product": {
+              "description": "The product or system this work was for.",
+              "type": "string"
+            },
+            "team": {
+              "description": "Who you worked with, by function and headcount.",
+              "type": "string"
+            },
+            "timeline": {
+              "description": "Duration and year.",
+              "type": "string"
+            },
+            "platform": {
+              "type": "string"
+            },
+            "tools": {
+              "type": "string"
+            },
+            "shipped": {
+              "description": "Whether the work shipped to real users.",
+              "type": "boolean"
+            }
+          }
+        },
+        "summary": {
+          "description": "2 to 4 sentences a skimmer can read in 10 seconds: the problem, what you did, the result. Write it last.",
+          "type": "string"
+        },
+        "keyMetrics": {
+          "default": [],
+          "description": "Ids of up to 3 metric blocks (from the impact section) to feature at the top.",
+          "maxItems": 4,
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "footer": {
+          "type": "object",
+          "properties": {
+            "next": {
+              "type": "object",
+              "properties": {
+                "title": {
+                  "type": "string"
+                },
+                "url": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "title",
+                "url"
+              ]
+            },
+            "contact": {
+              "type": "object",
+              "properties": {
+                "label": {
+                  "type": "string"
+                },
+                "url": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "label",
+                "url"
+              ]
+            }
+          }
+        },
+        "provenance": {
+          "description": "Provenance for frame fields, keyed by field name (\"title\", \"meta.role\", …).",
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "origin": {
+                "type": "string",
+                "enum": [
+                  "human",
+                  "ai",
+                  "import"
+                ],
+                "description": "Who produced this content. AI tools should set \"ai\"."
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "draft",
+                  "needsInput",
+                  "confirmed"
+                ],
+                "description": "confirmed = the author has verified it. draft = written but not yet verified (all AI-written content starts here). needsInput = a fact only the author knows; leave the content empty rather than inventing it."
+              }
+            },
+            "required": [
+              "origin",
+              "status"
+            ]
+          }
+        }
+      }
+    },
+    "sections": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Stable id, unique within the document."
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "overview",
+              "role",
+              "research",
+              "process",
+              "solution",
+              "validation",
+              "impact",
+              "reflection",
+              "accessibility",
+              "tools",
+              "credits",
+              "appendix"
+            ]
+          },
+          "headline": {
+            "description": "States the finding, not the topic: \"Users abandoned at step 3\", not \"Research\".",
+            "type": "string"
+          },
+          "blocks": {
+            "type": "array",
+            "items": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "Stable id, unique within the document."
+                    },
+                    "type": {
+                      "type": "string",
+                      "const": "paragraph"
+                    },
+                    "text": {
+                      "type": "string",
+                      "description": "Plain text with a tiny Markdown subset: **bold**, *italic*, `code`, [link](https://…). Type straight quotes and hyphens; typography is applied at render time."
+                    },
+                    "origin": {
+                      "default": "human",
+                      "type": "string",
+                      "enum": [
+                        "human",
+                        "ai",
+                        "import"
+                      ],
+                      "description": "Who produced this content. AI tools should set \"ai\"."
+                    },
+                    "status": {
+                      "default": "confirmed",
+                      "type": "string",
+                      "enum": [
+                        "draft",
+                        "needsInput",
+                        "confirmed"
+                      ],
+                      "description": "confirmed = the author has verified it. draft = written but not yet verified (all AI-written content starts here). needsInput = a fact only the author knows; leave the content empty rather than inventing it."
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "type",
+                    "text"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "Stable id, unique within the document."
+                    },
+                    "type": {
+                      "type": "string",
+                      "const": "list"
+                    },
+                    "style": {
+                      "default": "bullet",
+                      "type": "string",
+                      "enum": [
+                        "bullet",
+                        "numbered"
+                      ]
+                    },
+                    "items": {
+                      "minItems": 1,
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "description": "Plain text with a tiny Markdown subset: **bold**, *italic*, `code`, [link](https://…). Type straight quotes and hyphens; typography is applied at render time."
+                      }
+                    },
+                    "origin": {
+                      "default": "human",
+                      "type": "string",
+                      "enum": [
+                        "human",
+                        "ai",
+                        "import"
+                      ],
+                      "description": "Who produced this content. AI tools should set \"ai\"."
+                    },
+                    "status": {
+                      "default": "confirmed",
+                      "type": "string",
+                      "enum": [
+                        "draft",
+                        "needsInput",
+                        "confirmed"
+                      ],
+                      "description": "confirmed = the author has verified it. draft = written but not yet verified (all AI-written content starts here). needsInput = a fact only the author knows; leave the content empty rather than inventing it."
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "type",
+                    "items"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "src": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "Path or URL of the image."
+                    },
+                    "alt": {
+                      "type": "string",
+                      "description": "Describes the image for people who cannot see it: what it shows and why it matters. Empty only when decorative is true."
+                    },
+                    "width": {
+                      "type": "integer",
+                      "exclusiveMinimum": 0,
+                      "maximum": 9007199254740991,
+                      "description": "Intrinsic width in pixels. Prevents layout shift."
+                    },
+                    "height": {
+                      "type": "integer",
+                      "exclusiveMinimum": 0,
+                      "maximum": 9007199254740991,
+                      "description": "Intrinsic height in pixels. Prevents layout shift."
+                    },
+                    "decorative": {
+                      "description": "True only if the image adds no information.",
+                      "type": "boolean"
+                    },
+                    "caption": {
+                      "default": "",
+                      "description": "Tells the reader what to look at. Every image needs one.",
+                      "type": "string"
+                    },
+                    "id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "Stable id, unique within the document."
+                    },
+                    "type": {
+                      "type": "string",
+                      "const": "figure"
+                    },
+                    "origin": {
+                      "default": "human",
+                      "type": "string",
+                      "enum": [
+                        "human",
+                        "ai",
+                        "import"
+                      ],
+                      "description": "Who produced this content. AI tools should set \"ai\"."
+                    },
+                    "status": {
+                      "default": "confirmed",
+                      "type": "string",
+                      "enum": [
+                        "draft",
+                        "needsInput",
+                        "confirmed"
+                      ],
+                      "description": "confirmed = the author has verified it. draft = written but not yet verified (all AI-written content starts here). needsInput = a fact only the author knows; leave the content empty rather than inventing it."
+                    }
+                  },
+                  "required": [
+                    "src",
+                    "alt",
+                    "width",
+                    "height",
+                    "id",
+                    "type"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "Stable id, unique within the document."
+                    },
+                    "type": {
+                      "type": "string",
+                      "const": "compare"
+                    },
+                    "before": {
+                      "type": "object",
+                      "properties": {
+                        "src": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "Path or URL of the image."
+                        },
+                        "alt": {
+                          "type": "string",
+                          "description": "Describes the image for people who cannot see it: what it shows and why it matters. Empty only when decorative is true."
+                        },
+                        "width": {
+                          "type": "integer",
+                          "exclusiveMinimum": 0,
+                          "maximum": 9007199254740991,
+                          "description": "Intrinsic width in pixels. Prevents layout shift."
+                        },
+                        "height": {
+                          "type": "integer",
+                          "exclusiveMinimum": 0,
+                          "maximum": 9007199254740991,
+                          "description": "Intrinsic height in pixels. Prevents layout shift."
+                        },
+                        "decorative": {
+                          "description": "True only if the image adds no information.",
+                          "type": "boolean"
+                        },
+                        "caption": {
+                          "default": "",
+                          "description": "Tells the reader what to look at. Every image needs one.",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "src",
+                        "alt",
+                        "width",
+                        "height"
+                      ]
+                    },
+                    "after": {
+                      "type": "object",
+                      "properties": {
+                        "src": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "Path or URL of the image."
+                        },
+                        "alt": {
+                          "type": "string",
+                          "description": "Describes the image for people who cannot see it: what it shows and why it matters. Empty only when decorative is true."
+                        },
+                        "width": {
+                          "type": "integer",
+                          "exclusiveMinimum": 0,
+                          "maximum": 9007199254740991,
+                          "description": "Intrinsic width in pixels. Prevents layout shift."
+                        },
+                        "height": {
+                          "type": "integer",
+                          "exclusiveMinimum": 0,
+                          "maximum": 9007199254740991,
+                          "description": "Intrinsic height in pixels. Prevents layout shift."
+                        },
+                        "decorative": {
+                          "description": "True only if the image adds no information.",
+                          "type": "boolean"
+                        },
+                        "caption": {
+                          "default": "",
+                          "description": "Tells the reader what to look at. Every image needs one.",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "src",
+                        "alt",
+                        "width",
+                        "height"
+                      ]
+                    },
+                    "beforeLabel": {
+                      "default": "Before",
+                      "type": "string"
+                    },
+                    "afterLabel": {
+                      "default": "After",
+                      "type": "string"
+                    },
+                    "origin": {
+                      "default": "human",
+                      "type": "string",
+                      "enum": [
+                        "human",
+                        "ai",
+                        "import"
+                      ],
+                      "description": "Who produced this content. AI tools should set \"ai\"."
+                    },
+                    "status": {
+                      "default": "confirmed",
+                      "type": "string",
+                      "enum": [
+                        "draft",
+                        "needsInput",
+                        "confirmed"
+                      ],
+                      "description": "confirmed = the author has verified it. draft = written but not yet verified (all AI-written content starts here). needsInput = a fact only the author knows; leave the content empty rather than inventing it."
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "type",
+                    "before",
+                    "after"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "Stable id, unique within the document."
+                    },
+                    "type": {
+                      "type": "string",
+                      "const": "gallery"
+                    },
+                    "items": {
+                      "minItems": 3,
+                      "maxItems": 8,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "src": {
+                            "type": "string",
+                            "minLength": 1,
+                            "description": "Path or URL of the image."
+                          },
+                          "alt": {
+                            "type": "string",
+                            "description": "Describes the image for people who cannot see it: what it shows and why it matters. Empty only when decorative is true."
+                          },
+                          "width": {
+                            "type": "integer",
+                            "exclusiveMinimum": 0,
+                            "maximum": 9007199254740991,
+                            "description": "Intrinsic width in pixels. Prevents layout shift."
+                          },
+                          "height": {
+                            "type": "integer",
+                            "exclusiveMinimum": 0,
+                            "maximum": 9007199254740991,
+                            "description": "Intrinsic height in pixels. Prevents layout shift."
+                          },
+                          "decorative": {
+                            "description": "True only if the image adds no information.",
+                            "type": "boolean"
+                          },
+                          "caption": {
+                            "default": "",
+                            "description": "Tells the reader what to look at. Every image needs one.",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "src",
+                          "alt",
+                          "width",
+                          "height"
+                        ]
+                      },
+                      "description": "3 to 8 related screens, in reading order."
+                    },
+                    "origin": {
+                      "default": "human",
+                      "type": "string",
+                      "enum": [
+                        "human",
+                        "ai",
+                        "import"
+                      ],
+                      "description": "Who produced this content. AI tools should set \"ai\"."
+                    },
+                    "status": {
+                      "default": "confirmed",
+                      "type": "string",
+                      "enum": [
+                        "draft",
+                        "needsInput",
+                        "confirmed"
+                      ],
+                      "description": "confirmed = the author has verified it. draft = written but not yet verified (all AI-written content starts here). needsInput = a fact only the author knows; leave the content empty rather than inventing it."
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "type",
+                    "items"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "Stable id, unique within the document."
+                    },
+                    "type": {
+                      "type": "string",
+                      "const": "quote"
+                    },
+                    "text": {
+                      "type": "string",
+                      "description": "The words as spoken or written. Never invent a quote."
+                    },
+                    "speaker": {
+                      "type": "string",
+                      "description": "Who said it, by role (\"Clinic operations lead\", \"Patient, interview 7\") rather than by name."
+                    },
+                    "origin": {
+                      "default": "human",
+                      "type": "string",
+                      "enum": [
+                        "human",
+                        "ai",
+                        "import"
+                      ],
+                      "description": "Who produced this content. AI tools should set \"ai\"."
+                    },
+                    "status": {
+                      "default": "confirmed",
+                      "type": "string",
+                      "enum": [
+                        "draft",
+                        "needsInput",
+                        "confirmed"
+                      ],
+                      "description": "confirmed = the author has verified it. draft = written but not yet verified (all AI-written content starts here). needsInput = a fact only the author knows; leave the content empty rather than inventing it."
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "type",
+                    "text",
+                    "speaker"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "Stable id, unique within the document."
+                    },
+                    "type": {
+                      "type": "string",
+                      "const": "decision"
+                    },
+                    "question": {
+                      "type": "string",
+                      "description": "The choice that had to be made, phrased as a question."
+                    },
+                    "options": {
+                      "minItems": 2,
+                      "maxItems": 5,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "label": {
+                            "type": "string"
+                          },
+                          "note": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "label"
+                        ]
+                      },
+                      "description": "The real alternatives you considered."
+                    },
+                    "choice": {
+                      "type": "string",
+                      "description": "The label of the option you chose. Must match one option exactly."
+                    },
+                    "reason": {
+                      "type": "string",
+                      "description": "Why this option won. Name the evidence or constraint."
+                    },
+                    "tradeoff": {
+                      "description": "What you gave up by choosing it.",
+                      "type": "string"
+                    },
+                    "origin": {
+                      "default": "human",
+                      "type": "string",
+                      "enum": [
+                        "human",
+                        "ai",
+                        "import"
+                      ],
+                      "description": "Who produced this content. AI tools should set \"ai\"."
+                    },
+                    "status": {
+                      "default": "confirmed",
+                      "type": "string",
+                      "enum": [
+                        "draft",
+                        "needsInput",
+                        "confirmed"
+                      ],
+                      "description": "confirmed = the author has verified it. draft = written but not yet verified (all AI-written content starts here). needsInput = a fact only the author knows; leave the content empty rather than inventing it."
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "type",
+                    "question",
+                    "options",
+                    "choice",
+                    "reason"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "Stable id, unique within the document."
+                    },
+                    "type": {
+                      "type": "string",
+                      "const": "metric"
+                    },
+                    "value": {
+                      "type": "string",
+                      "description": "The number as it should read (\"−23%\", \"40 s\", \"62%\"), shown very large, so keep it short (10 characters or fewer). Put the unit context in label and the comparison in baseline. Copy it from the author's notes; never estimate or calculate one. Human-only."
+                    },
+                    "label": {
+                      "type": "string",
+                      "description": "What was measured."
+                    },
+                    "baseline": {
+                      "description": "What it is compared to. A number without a baseline means little.",
+                      "type": "string"
+                    },
+                    "period": {
+                      "description": "The time frame measured.",
+                      "type": "string"
+                    },
+                    "origin": {
+                      "default": "human",
+                      "type": "string",
+                      "enum": [
+                        "human",
+                        "ai",
+                        "import"
+                      ],
+                      "description": "Who produced this content. AI tools should set \"ai\"."
+                    },
+                    "status": {
+                      "default": "confirmed",
+                      "type": "string",
+                      "enum": [
+                        "draft",
+                        "needsInput",
+                        "confirmed"
+                      ],
+                      "description": "confirmed = the author has verified it. draft = written but not yet verified (all AI-written content starts here). needsInput = a fact only the author knows; leave the content empty rather than inventing it."
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "type",
+                    "value",
+                    "label"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "Stable id, unique within the document."
+                    },
+                    "type": {
+                      "type": "string",
+                      "const": "prototype"
+                    },
+                    "url": {
+                      "type": "string",
+                      "description": "Link to a live prototype or product."
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "note": {
+                      "description": "One line saying where to click.",
+                      "type": "string"
+                    },
+                    "embed": {
+                      "description": "Show inline instead of as a link.",
+                      "type": "boolean"
+                    },
+                    "origin": {
+                      "default": "human",
+                      "type": "string",
+                      "enum": [
+                        "human",
+                        "ai",
+                        "import"
+                      ],
+                      "description": "Who produced this content. AI tools should set \"ai\"."
+                    },
+                    "status": {
+                      "default": "confirmed",
+                      "type": "string",
+                      "enum": [
+                        "draft",
+                        "needsInput",
+                        "confirmed"
+                      ],
+                      "description": "confirmed = the author has verified it. draft = written but not yet verified (all AI-written content starts here). needsInput = a fact only the author knows; leave the content empty rather than inventing it."
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "type",
+                    "url",
+                    "title"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "Stable id, unique within the document."
+                    },
+                    "type": {
+                      "type": "string",
+                      "const": "break"
+                    },
+                    "origin": {
+                      "default": "human",
+                      "type": "string",
+                      "enum": [
+                        "human",
+                        "ai",
+                        "import"
+                      ],
+                      "description": "Who produced this content. AI tools should set \"ai\"."
+                    },
+                    "status": {
+                      "default": "confirmed",
+                      "type": "string",
+                      "enum": [
+                        "draft",
+                        "needsInput",
+                        "confirmed"
+                      ],
+                      "description": "confirmed = the author has verified it. draft = written but not yet verified (all AI-written content starts here). needsInput = a fact only the author knows; leave the content empty rather than inventing it."
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "type"
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "blocks"
+        ]
+      }
+    }
+  },
+  "required": [
+    "schema",
+    "id",
+    "frame",
+    "sections"
+  ]
+}

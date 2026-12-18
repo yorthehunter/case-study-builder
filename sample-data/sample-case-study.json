@@ -1,0 +1,324 @@
+{
+  "schema": "case-study/1",
+  "id": "cs_sample_marlow",
+  "lang": "en",
+  "sourceNotes": "Fictional sample. Marlow Health, the people, and every number here are invented to demonstrate the format.",
+  "frame": {
+    "title": "Cutting appointment no-shows by 23% in Marlow Health's booking app",
+    "subtitle": "A six-month redesign of booking and reminders for a regional clinic network",
+    "hero": {
+      "src": "images/hero.svg",
+      "alt": "Two phone screens from the redesigned flow: a reminder choice screen and a booking confirmation with a reschedule note.",
+      "caption": "The reminder choice and confirmation screens at launch.",
+      "width": 1600,
+      "height": 1000
+    },
+    "meta": {
+      "role": "Lead product designer",
+      "product": "Marlow Health patient app",
+      "team": "1 product manager, 1 researcher, 5 engineers",
+      "timeline": "6 months, 2025",
+      "platform": "iOS, Android, web",
+      "tools": "Figma, FigJam",
+      "shipped": true
+    },
+    "summary": "One in seven booked visits at Marlow Health was never attended. I led design on a redesign that moved reminders and rescheduling into the booking flow itself, so changing a plan became easier than skipping it. In the first quarter after launch, no-shows fell from 14.2% to 10.9%, and calls to reschedule dropped by a third.",
+    "keyMetrics": ["b_metric_noshow", "b_metric_calls", "b_metric_time"],
+    "footer": {
+      "next": { "title": "Redesigning intake forms for a pediatric clinic", "url": "#" },
+      "contact": { "label": "Get in touch", "url": "mailto:hello@example.com" }
+    }
+  },
+  "sections": [
+    {
+      "id": "s_overview",
+      "kind": "overview",
+      "headline": "One in seven booked visits was never attended",
+      "blocks": [
+        {
+          "id": "b_ov_1",
+          "type": "paragraph",
+          "text": "Marlow Health runs 40 primary-care clinics, and about 60% of their bookings come through the patient app. Each missed visit leaves a clinician idle for 20 minutes and pushes the next patient's wait out by days."
+        },
+        {
+          "id": "b_ov_2",
+          "type": "paragraph",
+          "text": "The no-show rate was 14.2%. The team's first instinct was to send more reminders. I was asked to find out whether that would work, and to redesign booking if it would not."
+        }
+      ]
+    },
+    {
+      "id": "s_role",
+      "kind": "role",
+      "headline": "I owned the design end to end; research and engineering were shared",
+      "blocks": [
+        {
+          "id": "b_role_1",
+          "type": "paragraph",
+          "text": "I was the only designer on the project. I owned the booking and reminder flows, the prototypes, and the additions to the design system. I scoped the research with our researcher and we ran the interviews together."
+        },
+        {
+          "id": "b_role_2",
+          "type": "list",
+          "style": "bullet",
+          "items": [
+            "**I owned:** flows, interaction design, prototypes, design-system components, usability testing.",
+            "**Shared:** interview synthesis with research; rollout plan with the product manager and engineering."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "s_research",
+      "kind": "research",
+      "headline": "Patients weren't forgetting; they had no easy way to change plans",
+      "blocks": [
+        {
+          "id": "b_re_1",
+          "type": "paragraph",
+          "text": "We interviewed 18 patients who had missed a visit in the past three months and reviewed 9,400 cancellations and no-shows. The reminder volume was not the problem: 41% of missed visits came from people who knew they could not attend."
+        },
+        {
+          "id": "b_re_2",
+          "type": "figure",
+          "src": "images/research-journey.svg",
+          "alt": "Bar chart of patients still on track at each stage of the booking journey: 100%, 96%, 38%, 21%, 14%. The sharpest drop is at the stage where patients try to change the booking.",
+          "caption": "The sharpest loss happens when patients try to change a booking, not when they receive a reminder.",
+          "width": 1600,
+          "height": 900
+        },
+        {
+          "id": "b_re_3",
+          "type": "quote",
+          "text": "I knew I couldn't make it, but rescheduling meant calling at nine in the morning, so I just didn't go.",
+          "speaker": "Patient, interview 7"
+        },
+        {
+          "id": "b_re_4",
+          "type": "paragraph",
+          "text": "That reframed the project. The question was no longer how to remind people, but how to make changing a plan easier than skipping it."
+        }
+      ]
+    },
+    {
+      "id": "s_process",
+      "kind": "process",
+      "headline": "Two decisions shaped everything else",
+      "blocks": [
+        {
+          "id": "b_pr_1",
+          "type": "decision",
+          "question": "Where should rescheduling live?",
+          "options": [
+            { "label": "A separate Appointments tab", "note": "Familiar, but patients already ignore it." },
+            { "label": "Inside every reminder", "note": "Meets patients at the moment they decide." },
+            { "label": "Only on the confirmation screen", "note": "Cheap to build, but too early to matter." }
+          ],
+          "choice": "Inside every reminder",
+          "reason": "Interviews showed patients decide whether to attend when the reminder arrives, not when they book. Putting the action there removed a step and a phone call.",
+          "tradeoff": "Reminders now need a response path on every channel, which added engineering scope."
+        },
+        {
+          "id": "b_pr_2",
+          "type": "decision",
+          "question": "How many reminders should we send?",
+          "options": [
+            { "label": "Three fixed reminders" },
+            { "label": "Patient chooses from three presets" },
+            { "label": "Smart timing based on history" }
+          ],
+          "choice": "Patient chooses from three presets",
+          "reason": "Smart timing needed data we did not have yet, and fixed reminders ignored that people want different amounts of contact.",
+          "tradeoff": "Some patients will pick too few; we accepted that and planned to revisit after launch."
+        },
+        {
+          "id": "b_pr_3",
+          "type": "paragraph",
+          "text": "Both decisions pointed the same way: let patients stay in control, and make the choice at the moment it matters."
+        }
+      ]
+    },
+    {
+      "id": "s_solution",
+      "kind": "solution",
+      "headline": "Booking now ends with a reminder choice, and every reminder can reschedule",
+      "blocks": [
+        {
+          "id": "b_so_1",
+          "type": "paragraph",
+          "text": "The redesign adds one step to booking: choosing how to be reminded. Every reminder then carries a one-tap way to confirm or reschedule, so changing a plan takes seconds instead of a phone call."
+        },
+        {
+          "id": "b_so_2",
+          "type": "compare",
+          "before": {
+            "src": "images/before.svg",
+            "alt": "The original confirmation screen: appointment details and a single Done button.",
+            "caption": "A dead end. Nothing about what happens next.",
+            "width": 1200,
+            "height": 900
+          },
+          "after": {
+            "src": "images/after.svg",
+            "alt": "The new confirmation screen: appointment details, three reminder options with the first selected, and a note to reply 1 to reschedule.",
+            "caption": "A choice about reminders, and a promise that changing plans is easy.",
+            "width": 1200,
+            "height": 900
+          }
+        },
+        {
+          "id": "b_so_3",
+          "type": "gallery",
+          "items": [
+            {
+              "src": "images/flow-1.svg",
+              "alt": "Pick a time screen showing three days of available slots.",
+              "caption": "1. Pick a time",
+              "width": 1200,
+              "height": 900
+            },
+            {
+              "src": "images/flow-2.svg",
+              "alt": "Choose reminders screen with three presets; the day-before text is selected.",
+              "caption": "2. Choose reminders",
+              "width": 1200,
+              "height": 900
+            },
+            {
+              "src": "images/flow-3.svg",
+              "alt": "Confirmation screen listing the doctor, time, and chosen reminder.",
+              "caption": "3. Confirm",
+              "width": 1200,
+              "height": 900
+            },
+            {
+              "src": "images/flow-4.svg",
+              "alt": "A reminder message with options to reply 1 to confirm or 2 to reschedule.",
+              "caption": "4. Reschedule in one tap",
+              "width": 1200,
+              "height": 900
+            }
+          ]
+        },
+        {
+          "id": "b_so_4",
+          "type": "prototype",
+          "url": "https://example.com/prototype",
+          "title": "Try the booking prototype",
+          "note": "Tap the date, then the reminder presets."
+        }
+      ]
+    },
+    {
+      "id": "s_validation",
+      "kind": "validation",
+      "headline": "Testing caught a confusing label before launch",
+      "blocks": [
+        {
+          "id": "b_va_1",
+          "type": "paragraph",
+          "text": "We ran moderated tests with 12 patients on a clickable prototype. Everyone completed booking, but five hesitated at the reminder step."
+        },
+        {
+          "id": "b_va_2",
+          "type": "list",
+          "style": "bullet",
+          "items": [
+            "The first label, \"Remind me,\" did not say how. We changed it to \"Text me before.\"",
+            "Two patients missed the reschedule note, so we moved it above the button."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "s_impact",
+      "kind": "impact",
+      "headline": "No-shows fell from 14.2% to 10.9% in the first quarter",
+      "blocks": [
+        {
+          "id": "b_metric_noshow",
+          "type": "metric",
+          "value": "-23%",
+          "label": "No-show rate",
+          "baseline": "from 14.2% to 10.9%",
+          "period": "first quarter after launch"
+        },
+        {
+          "id": "b_metric_calls",
+          "type": "metric",
+          "value": "-34%",
+          "label": "Calls to reschedule",
+          "baseline": "vs. the same quarter last year",
+          "period": "first quarter after launch"
+        },
+        {
+          "id": "b_metric_time",
+          "type": "metric",
+          "value": "40 s",
+          "label": "Median time to reschedule",
+          "baseline": "down from about 6 minutes by phone"
+        },
+        {
+          "id": "b_im_1",
+          "type": "paragraph",
+          "text": "The result held across all 40 clinics and was strongest among patients under 40, who were also the most likely to book on their phones."
+        },
+        {
+          "id": "b_im_2",
+          "type": "quote",
+          "text": "The front desk phones finally quieted down in the mornings.",
+          "speaker": "Clinic operations lead"
+        }
+      ]
+    },
+    {
+      "id": "s_reflection",
+      "kind": "reflection",
+      "headline": "What I'd do differently",
+      "blocks": [
+        {
+          "id": "b_rf_1",
+          "type": "paragraph",
+          "text": "I would have tested with people who book on behalf of someone else, such as parents and caregivers. We only reached them after launch, and their reminders needed different wording."
+        },
+        {
+          "id": "b_rf_2",
+          "type": "break"
+        },
+        {
+          "id": "b_rf_3",
+          "type": "list",
+          "style": "bullet",
+          "items": [
+            "Revisit smart reminder timing now that we have three months of choices to learn from.",
+            "Extend one-tap rescheduling to the phone-call channel."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "s_accessibility",
+      "kind": "accessibility",
+      "headline": "Reminders had to work without color or sound",
+      "blocks": [
+        {
+          "id": "b_ac_1",
+          "type": "paragraph",
+          "text": "Many patients use screen readers or large text, so every reminder state has a text label and an icon, never color alone. Reschedule options are reachable by keyboard and announced in order."
+        }
+      ]
+    },
+    {
+      "id": "s_credits",
+      "kind": "credits",
+      "headline": "Thanks",
+      "blocks": [
+        {
+          "id": "b_cr_1",
+          "type": "paragraph",
+          "text": "Thanks to the research, engineering, and clinic operations teams who shaped this. This is a fictional sample case study written to demonstrate the format; the product, people, and numbers are invented."
+        }
+      ]
+    }
+  ]
+}

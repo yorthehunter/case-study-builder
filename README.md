@@ -1,0 +1,38 @@
+# Case Study Builder
+
+A web-based builder for product design case studies. It guides the writer through the right content (a checklist of required, recommended, and optional sections), offers the right page pieces (title, subtitle, metadata, key metrics, and so on), and publishes one opinionated, highly readable layout. It is AI-ready (structured schema, brief export, import with review) but contains no AI itself.
+
+**Status:** Phase 1 done (core logic and the reader page). The editor is next.
+
+- [Product spec](docs/product-spec.md)
+- [Decision log](docs/decision-log.md)
+
+## Try it
+
+Needs Node 20 or newer (`.nvmrc` pins 22) and pnpm.
+
+```bash
+pnpm install
+pnpm build        # writes schema/case-study.schema.json, schema/ai-brief.md, and dist/
+pnpm test         # unit tests
+pnpm check path/to/case-study.json   # what is missing, warnings, suggestions
+pnpm typecheck
+```
+
+`pnpm build` renders `sample-data/sample-case-study.json` (a fictional case study) to `dist/index.html`. To render your own, run `pnpm build:reader path/to/case-study.json`; images are read from an `images/` folder next to the JSON file. To view it, run `pnpm serve` and open http://localhost:4400.
+
+## Layout
+
+```
+core/         schema, section and block registries, checklist, hints, typography, validators
+reader/       renderer (document to static HTML) and reader.css
+scripts/      build-reader, build-schema
+sample-data/  synthetic sample case study and its generated images
+schema/       generated JSON Schema for AI tools
+tests/
+docs/
+```
+
+## Using an AI agent
+
+Give the agent `schema/ai-brief.md`, `schema/case-study.schema.json`, your source notes, and your images. The brief tells it how to write for this layout and what never to invent; `pnpm check` lets it validate and fix its own output. Anything it could not know is marked `needsInput` for you to fill in.

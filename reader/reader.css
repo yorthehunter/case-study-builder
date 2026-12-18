@@ -1,0 +1,808 @@
+/*
+ * Reader stylesheet. One opinionated reading experience; nothing here is
+ * configurable by the writer. Units are rem so the reader's own font-size
+ * setting is respected. Colors live in tokens so contrast is testable
+ * (see tests/contrast.test.ts, which parses the token blocks below).
+ */
+
+@font-face {
+  font-family: "Reader Serif";
+  src: url("fonts/source-serif-4-latin-opsz-normal.woff2") format("woff2");
+  font-weight: 200 900;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Reader Serif";
+  src: url("fonts/source-serif-4-latin-opsz-italic.woff2") format("woff2");
+  font-weight: 200 900;
+  font-style: italic;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Reader Sans";
+  src: url("fonts/inter-latin-wght-normal.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* ------------------------------------------------------------- tokens */
+
+:root {
+  color-scheme: light dark;
+
+  /* Warm neutral palette. Source swatches: #ffffff #ebeced #d3d2d3 #5b4e49
+   * #e4e4d8 #888b88. Derived values are noted. There is no hue accent:
+   * links and emphasis use the warm brown, always with an underline or label. */
+  --bg: #ffffff;
+  --surface: #f1f1eb; /* #e4e4d8 lightened toward white, for panels */
+  --rule: #d3d2d3;
+  --text: #3d322e; /* #5b4e49 darkened, for body text */
+  --text-2: #5b4e49;
+  --accent: #5b4e49;
+  --muted: #888b88; /* decorative marks only (list markers, breaks), never text */
+
+  --font-text: "Reader Serif", Georgia, "Times New Roman", serif;
+  --font-ui: "Reader Sans", system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+
+  /* Fluid type scale, roughly a 1.25 ratio. Never below 18px for body. */
+  --step-0: clamp(1.125rem, 1.07rem + 0.28vw, 1.25rem);
+  --step-lead: clamp(1.25rem, 1.15rem + 0.5vw, 1.5rem);
+  --step-h3: clamp(1.25rem, 1.18rem + 0.35vw, 1.5rem);
+  --step-h2: clamp(1.625rem, 1.3rem + 1.6vw, 2.25rem);
+  --step-h1: clamp(2.25rem, 1.55rem + 3.4vw, 3.5rem);
+  --step-metric: clamp(2.5rem, 2rem + 3vw, 4rem);
+  --step-small: 0.9375rem; /* captions and metadata: never below 14px */
+  --step-label: 0.875rem;
+
+  /* Layout */
+  --measure: calc(31 * var(--step-0)); /* about 66 characters */
+  --wide: 60rem;
+  --gutter: clamp(1.25rem, 4vw, 2rem);
+  --flow: 1.25em;
+}
+
+/* Dark tokens appear twice on purpose: once for the system setting (unless the
+ * reader chose light), once for an explicit choice. Keep them identical; a test
+ * checks that. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #1f1b19; /* warm near-black derived from #5b4e49 */
+    --surface: #2a2522;
+    --rule: #433b37;
+    --text: #ebeced;
+    --text-2: #aaa4a0;
+    --accent: #e4e4d8;
+    --muted: #888b88;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #1f1b19; /* warm near-black derived from #5b4e49 */
+  --surface: #2a2522;
+  --rule: #433b37;
+  --text: #ebeced;
+  --text-2: #aaa4a0;
+  --accent: #e4e4d8;
+  --muted: #888b88;
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+
+/* Theme toggle: only shown once script has run (it starts hidden). */
+.cs-theme {
+  position: absolute;
+  top: 0.75rem;
+  right: var(--gutter);
+  z-index: 5;
+  min-height: 44px;
+  padding: 0 1rem;
+  font: 500 var(--step-label) / 1 var(--font-ui);
+  letter-spacing: 0.01em;
+  color: var(--text-2);
+  background: transparent;
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+  cursor: pointer;
+}
+.cs-theme[hidden] {
+  display: none;
+}
+.cs-theme:hover {
+  color: var(--text);
+  border-color: var(--muted);
+}
+.cs-theme::before {
+  content: "";
+  display: inline-block;
+  width: 0.7em;
+  height: 0.7em;
+  margin-right: 0.5em;
+  border-radius: 50%;
+  border: 1.5px solid currentColor;
+  vertical-align: -0.05em;
+}
+.cs-theme[aria-pressed="true"]::before {
+  background: currentColor;
+}
+
+/* --------------------------------------------------------------- base */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  scroll-padding-top: 1.5rem;
+}
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-text);
+  font-size: var(--step-0);
+  line-height: 1.6;
+  font-kerning: normal;
+  font-optical-sizing: auto;
+  font-variant-ligatures: common-ligatures;
+  -webkit-font-smoothing: antialiased;
+  overflow-wrap: break-word;
+}
+
+p,
+li,
+figcaption {
+  text-wrap: pretty;
+}
+h1,
+h2,
+h3,
+.cs-quote p {
+  text-wrap: balance;
+}
+h1,
+h2,
+h3 {
+  font-family: var(--font-text);
+  font-weight: 650;
+  letter-spacing: -0.015em;
+  margin: 0;
+}
+
+a {
+  color: var(--accent);
+  text-decoration: underline;
+  text-decoration-thickness: 0.08em;
+  text-underline-offset: 0.18em;
+}
+a:hover {
+  text-decoration-thickness: 0.14em;
+}
+:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+  border-radius: 2px;
+}
+
+code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.88em;
+  background: var(--surface);
+  padding: 0.1em 0.35em;
+  border-radius: 4px;
+}
+
+img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+
+.cs-skip {
+  position: absolute;
+  left: -999px;
+  top: 0;
+  font-family: var(--font-ui);
+  font-size: var(--step-small);
+}
+.cs-skip:focus {
+  left: 1rem;
+  top: 1rem;
+  z-index: 10;
+  background: var(--text);
+  color: var(--bg);
+  padding: 0.75rem 1rem;
+  border-radius: 8px;
+}
+
+/* ------------------------------------------------------------ layout
+ * One reading column. Text takes the measure; `.wide` pieces break out
+ * to --wide; on phones figures run edge to edge. */
+
+.cs-body {
+  position: relative;
+}
+.cs {
+  padding-bottom: 2rem;
+}
+.cs > :not(.cs-section),
+.cs-section > * {
+  width: min(var(--measure), 100% - 2 * var(--gutter));
+  margin-inline: auto;
+}
+.cs .wide,
+.cs-section > .wide {
+  width: min(var(--wide), 100% - 2 * var(--gutter));
+}
+
+/* Vertical rhythm */
+.cs-section > * + * {
+  margin-top: var(--flow);
+}
+.cs-section > :is(.cs-figure, .cs-compare, .cs-gallery, .cs-metrics, .cs-decision, .cs-quote, .cs-prototype, .cs-prototype-link),
+.cs-section > :is(.cs-figure, .cs-compare, .cs-gallery, .cs-metrics, .cs-decision, .cs-quote, .cs-prototype, .cs-prototype-link) + * {
+  margin-top: 2.25rem;
+}
+.cs-section {
+  padding-top: clamp(3rem, 2rem + 4vw, 5rem);
+}
+.cs-section + .cs-section::before {
+  content: "";
+  display: block;
+  width: min(var(--measure), 100% - 2 * var(--gutter));
+  margin: 0 auto clamp(3rem, 2rem + 4vw, 5rem);
+  border-top: 1px solid var(--rule);
+}
+.cs-section > h2 {
+  margin-top: 0.3rem;
+  font-size: var(--step-h2);
+  line-height: 1.2;
+}
+.cs-section > .cs-eyebrow + h2 {
+  margin-top: 0.4rem;
+}
+.cs-section > h2 + * {
+  margin-top: 1.5rem;
+}
+
+/* ------------------------------------------------------------- frame */
+
+.cs-header {
+  padding-top: clamp(4.75rem, 2.5rem + 6vw, 6rem); /* clears the theme toggle on phones */
+}
+.cs-header h1 {
+  font-size: var(--step-h1);
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  font-weight: 700;
+}
+.cs-subtitle {
+  margin: 1.25rem 0 0;
+  font-size: var(--step-lead);
+  line-height: 1.4;
+  color: var(--text-2);
+}
+
+.cs-label,
+.cs-eyebrow {
+  margin-block: 0;
+  font-family: var(--font-ui);
+  font-size: var(--step-label);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-2);
+  line-height: 1.4;
+}
+
+.cs-meta {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: 1.25rem 2rem;
+  margin-top: 2.5rem;
+  margin-bottom: 0;
+  padding-block: 1.5rem;
+  border-block: 1px solid var(--rule);
+  font-family: var(--font-ui);
+}
+.cs-meta > div {
+  margin: 0;
+}
+.cs-meta dt {
+  font-size: var(--step-label);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-2);
+}
+.cs-meta dd {
+  margin: 0.25rem 0 0;
+  font-size: 1rem;
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.cs-hero {
+  margin-top: 2.5rem;
+  margin-bottom: 0;
+}
+
+.cs-summary {
+  margin-top: 3rem;
+}
+.cs-summary p {
+  margin: 0;
+  font-size: var(--step-lead);
+  line-height: 1.45;
+}
+
+.cs-keymetrics {
+  margin-top: 3rem;
+}
+.cs-keymetrics .cs-metrics {
+  margin: 0;
+}
+
+/* ---------------------------------------------------------- contents */
+
+.cs-rail {
+  display: none;
+}
+.cs-toc ol,
+.cs-toc-inline ol {
+  list-style: none;
+  margin: 0.75rem 0 0;
+  padding: 0;
+}
+.cs-toc a,
+.cs-toc-inline a {
+  display: block;
+  padding: 0.4rem 0;
+  font-family: var(--font-ui);
+  font-size: var(--step-small);
+  color: var(--text-2);
+  text-decoration: none;
+  line-height: 1.35;
+}
+.cs-toc a:hover,
+.cs-toc-inline a:hover {
+  color: var(--text);
+  text-decoration: underline;
+}
+
+.cs-toc-inline {
+  margin-top: 2.5rem;
+  border-block: 1px solid var(--rule);
+}
+.cs-toc-inline summary {
+  display: flex;
+  align-items: center;
+  min-height: 2.75rem; /* 44px touch target */
+  cursor: pointer;
+  font-family: var(--font-ui);
+  font-size: var(--step-small);
+  font-weight: 600;
+}
+.cs-toc-inline[open] summary {
+  border-bottom: 1px solid var(--rule);
+}
+.cs-toc-inline nav {
+  padding-bottom: 0.75rem;
+}
+.cs-toc-inline a {
+  padding-block: 0.65rem; /* 44px touch target */
+}
+
+/* The side rail needs room beside the widest pieces (--wide), not just the
+ * text column, or it would collide with figures. Below this width the
+ * collapsible "On this page" block is used instead. */
+@media (min-width: 90rem) {
+  .cs-toc-inline {
+    display: none;
+  }
+  .cs-rail {
+    display: block;
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    right: calc(50% + var(--wide) / 2 + 2rem);
+    width: 11rem;
+  }
+  .cs-rail .cs-toc {
+    position: sticky;
+    top: 1.5rem;
+    margin-top: 10rem;
+  }
+}
+
+/* ----------------------------------------------------------- content */
+
+/* Plain content lists only; component lists (metrics, options, gallery) style themselves. */
+.cs-section > :is(ul, ol):not([class]) {
+  padding-left: 1.35em;
+}
+.cs-section > :is(ul, ol):not([class]) > li + li {
+  margin-top: 0.5em;
+}
+.cs-section > :is(ul, ol):not([class]) > li::marker {
+  color: var(--muted);
+}
+.cs-section p {
+  margin-bottom: 0;
+}
+
+.cs-figure {
+  margin-bottom: 0;
+}
+/* Images are never cropped or stretched. They show whole, at their own shape,
+ * and no taller than the screen; anything that does not fill the frame sits on
+ * a quiet panel. The hairline is an inset outline, not a border, so it adds
+ * nothing to the box and the height stays exactly width / ratio. */
+.cs-figure img,
+.cs-compare img,
+.cs-gallery img {
+  width: 100%;
+  max-height: 80vh;
+  max-height: 80svh;
+  object-fit: contain;
+  background: var(--surface);
+  border-radius: 10px;
+  outline: 1px solid var(--rule);
+  outline-offset: -1px;
+}
+.cs-compare img,
+.cs-gallery img {
+  aspect-ratio: var(--ar, 4 / 3);
+}
+
+/* Optional hero crop. The only place an image is cropped, and only because the
+ * writer chose it: a fixed banner shape around a focal point they set. */
+.cs-hero--banner img {
+  aspect-ratio: 2 / 1;
+  object-fit: cover;
+  object-position: var(--fx, 50%) var(--fy, 50%);
+  max-height: none;
+}
+figcaption {
+  font-family: var(--font-ui);
+  font-size: var(--step-small);
+  line-height: 1.45;
+  color: var(--text-2);
+  margin-top: 0.75rem;
+}
+.cs-figure figcaption {
+  width: min(var(--measure), 100%);
+  margin-inline: auto;
+}
+
+.cs-compare {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.5rem;
+}
+.cs-compare figure {
+  margin: 0;
+}
+.cs-compare .cs-label {
+  margin-bottom: 0.6rem;
+}
+
+.cs-gallery ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 1.5rem;
+}
+.cs-gallery--2 ul {
+  grid-template-columns: repeat(2, 1fr);
+}
+.cs-gallery--3 ul {
+  grid-template-columns: repeat(3, 1fr);
+}
+.cs-gallery li {
+  margin: 0;
+}
+.cs-gallery figure {
+  margin: 0;
+}
+
+.cs-quote {
+  margin-bottom: 0;
+}
+.cs-quote blockquote {
+  margin: 0;
+  padding-left: 1.25rem;
+  border-left: 3px solid var(--accent);
+}
+.cs-quote p {
+  margin: 0;
+  font-size: clamp(1.375rem, 1.2rem + 0.8vw, 1.75rem);
+  line-height: 1.35;
+  font-weight: 500;
+}
+.cs-quote figcaption {
+  margin-top: 0.75rem;
+  padding-left: calc(1.25rem + 3px);
+}
+
+.cs-decision {
+  background: var(--surface);
+  border-radius: 14px;
+  padding: clamp(1.25rem, 1rem + 1.5vw, 2rem);
+}
+.cs-decision > * + * {
+  margin-top: 1rem;
+}
+.cs-decision h3 {
+  font-size: var(--step-h3);
+  line-height: 1.25;
+  margin-top: 0.4rem;
+}
+.cs-decision p {
+  margin-bottom: 0;
+}
+.cs-options {
+  list-style: none;
+  margin: 1.25rem 0 0;
+  padding: 0;
+  display: grid;
+  gap: 0.6rem;
+}
+.cs-options li {
+  margin: 0;
+  padding: 0.75rem 1rem;
+  background: var(--bg);
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+  line-height: 1.45;
+}
+.cs-options li.is-chosen {
+  border: 2px solid var(--accent);
+  padding: calc(0.75rem - 1px) calc(1rem - 1px);
+}
+.cs-chosen {
+  display: block;
+  font-family: var(--font-ui);
+  font-size: var(--step-label);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--accent);
+  margin-bottom: 0.15rem;
+}
+.cs-chosen::before {
+  content: "✓ ";
+}
+.cs-option-note {
+  display: block;
+  color: var(--text-2);
+  font-size: 0.9em;
+}
+
+.cs-metrics {
+  list-style: none;
+  margin-block: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: 1.75rem 2rem;
+}
+.cs-metrics .cs-metric {
+  margin: 0;
+  padding-top: 1rem;
+  border-top: 2px solid var(--text);
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+.cs-metric-value {
+  font-size: var(--step-metric);
+  line-height: 1;
+  font-weight: 650;
+  letter-spacing: -0.025em;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.cs-metric-label {
+  font-family: var(--font-ui);
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.cs-metric-context {
+  font-family: var(--font-ui);
+  font-size: var(--step-small);
+  color: var(--text-2);
+  line-height: 1.4;
+}
+
+.cs-prototype-link {
+  display: block;
+  padding: 1.25rem 1.5rem;
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: 14px;
+  color: var(--text);
+  text-decoration: none;
+}
+.cs-prototype-link:hover {
+  border-color: var(--accent);
+}
+.cs-prototype-title {
+  display: block;
+  margin-top: 0.3rem;
+  font-size: var(--step-h3);
+  font-weight: 600;
+  color: var(--accent);
+  line-height: 1.25;
+}
+.cs-prototype-note {
+  display: block;
+  margin-top: 0.25rem;
+  color: var(--text-2);
+  font-size: 0.9em;
+}
+.cs-prototype iframe {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  margin-top: 0.6rem;
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+}
+
+.cs-break {
+  border: 0;
+  height: auto;
+  text-align: center;
+  margin-block: 2.5rem;
+}
+.cs-section > .cs-break {
+  margin-top: 2.5rem;
+}
+.cs-break::after {
+  content: "· · ·";
+  letter-spacing: 0.4em;
+  color: var(--muted);
+  font-size: 1.5rem;
+}
+
+/* ------------------------------------------------------------ footer */
+
+.cs-footer {
+  margin-top: 5rem;
+  padding-top: 2.5rem;
+  border-top: 1px solid var(--rule);
+  display: grid;
+  gap: 1.5rem;
+}
+.cs-footer-next {
+  display: block;
+  color: var(--text);
+  text-decoration: none;
+}
+.cs-footer-title {
+  display: block;
+  margin-top: 0.3rem;
+  font-size: var(--step-h2);
+  font-weight: 650;
+  line-height: 1.2;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+.cs-footer-next:hover .cs-footer-title {
+  text-decoration: underline;
+  text-decoration-thickness: 0.08em;
+  text-underline-offset: 0.15em;
+}
+.cs-footer-contact {
+  font-family: var(--font-ui);
+  font-size: 1rem;
+  font-weight: 500;
+}
+
+/* ---------------------------------------------------- narrow screens */
+
+@media (max-width: 40rem) {
+  /* Figures run edge to edge; captions keep the text gutter. */
+  .cs .cs-figure,
+  .cs-section > .cs-figure,
+  .cs-section > .cs-compare,
+  .cs-section > .cs-gallery,
+  .cs .cs-hero {
+    width: 100%;
+  }
+  .cs-hero--banner img {
+    aspect-ratio: 3 / 2;
+  }
+  .cs-figure img {
+    border-radius: 0;
+    outline: 0;
+    box-shadow: 0 -1px 0 var(--rule), 0 1px 0 var(--rule);
+  }
+  .cs-figure figcaption {
+    width: 100%;
+    padding-inline: var(--gutter);
+  }
+
+  .cs-compare {
+    grid-template-columns: 1fr;
+    gap: 2rem;
+  }
+  .cs-compare .cs-label,
+  .cs-compare figcaption {
+    padding-inline: var(--gutter);
+  }
+  .cs-compare img {
+    border-radius: 0;
+    border-inline: 0;
+  }
+
+  /* Gallery: swipe, with the next slide peeking as the cue. */
+  .cs-gallery ul {
+    display: flex;
+    gap: 1rem;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    padding-inline: var(--gutter);
+    scroll-padding-inline: var(--gutter);
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: 0.5rem;
+  }
+  .cs-gallery li {
+    flex: 0 0 82%;
+    scroll-snap-align: start;
+  }
+  .cs-gallery img {
+    border-radius: 10px;
+    border: 1px solid var(--rule);
+  }
+
+  .cs-meta {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 1.25rem 1.5rem;
+  }
+  .cs-quote p {
+    font-size: 1.375rem;
+  }
+}
+
+/* ------------------------------------------------------------- print */
+
+@media print {
+  :root {
+    --bg: #fff;
+    --text: #000;
+    --text-2: #444;
+    --rule: #ccc;
+    --surface: #f4f4f4;
+    --accent: #000;
+    --muted: #666;
+  }
+  .cs-skip,
+  .cs-theme,
+  .cs-rail,
+  .cs-toc-inline {
+    display: none;
+  }
+  a {
+    color: inherit;
+  }
+  figure,
+  .cs-decision,
+  .cs-metric {
+    break-inside: avoid;
+  }
+}
