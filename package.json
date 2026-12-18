@@ -15,7 +15,8 @@
     "build:schema": "tsx scripts/build-schema.ts",
     "build": "pnpm build:schema && pnpm build:brief && pnpm build:reader",
     "build:brief": "tsx scripts/build-brief.ts",
-    "check": "tsx scripts/check.ts"
+    "check": "tsx scripts/check.ts",
+    "build:debug": "pnpm build:schema && tsx scripts/build-reader.ts --debug"
   },
   "dependencies": {
     "zod": "^4.6.7"

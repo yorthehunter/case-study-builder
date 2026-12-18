@@ -4,6 +4,17 @@
  * light/dark toggle (see theme.ts). All visual decisions live in reader.css;
  * the writer has no controls over them.
  */
+import {
+  DEBUG_BUTTON,
+  DEBUG_PANEL,
+  DEBUG_SCRIPT,
+  PARTS,
+  blockInfo,
+  frameInfo,
+  sectionInfo,
+  tag,
+  tagCaptions,
+} from './debug';
 import { THEME_BUTTON, THEME_INIT, THEME_TOGGLE } from './theme';
 import {
   SECTIONS,
@@ -169,11 +180,14 @@ function renderPrototype(b: BlockOf<'prototype'>): string {
 }
 
 /** Consecutive metric blocks form one row. */
-function renderBlocks(blocks: Block[]): string {
+function renderBlocks(blocks: Block[], debug = false): string {
   const out: string[] = [];
   let metricRun: BlockOf<'metric'>[] = [];
   const flush = () => {
-    if (metricRun.length) out.push(renderMetrics(metricRun));
+    if (metricRun.length) {
+      const row = renderMetrics(metricRun);
+      out.push(debug ? tag(row, { ...blockInfo('metric'), what: `${blockInfo('metric').what} Consecutive Metric blocks are shown together as one row.` }) : row);
+    }
     metricRun = [];
   };
   for (const b of blocks) {
@@ -183,7 +197,8 @@ function renderBlocks(blocks: Block[]): string {
       continue;
     }
     flush();
-    out.push(renderBlock(b));
+    const html = renderBlock(b);
+    out.push(debug ? tag(tagCaptions(html), blockInfo(b.type)) : html);
   }
   flush();
   return out.join('\n');
@@ -191,17 +206,24 @@ function renderBlocks(blocks: Block[]): string {
 
 // --------------------------------------------------------------- sections
 
-function renderSection(s: Section, anchor: string): string {
+function renderSection(s: Section, anchor: string, debug = false): string {
   const def = SECTIONS[s.kind];
   const hid = `h-${anchor}`;
   const headline = s.headline?.trim();
-  const heading = headline
-    ? `<p class="cs-eyebrow">${esc(def.label)}</p>\n  <h2 id="${esc(hid)}">${inlineHtml(headline)}</h2>`
+  const eyebrow = `<p class="cs-eyebrow">${esc(def.label)}</p>`;
+  const h2 = headline
+    ? `<h2 id="${esc(hid)}">${inlineHtml(headline)}</h2>`
     : `<h2 id="${esc(hid)}">${esc(def.label)}</h2>`;
-  return `<section class="cs-section" id="${esc(anchor)}" aria-labelledby="${esc(hid)}">
+  const heading = headline
+    ? `${debug ? tag(eyebrow, PARTS.eyebrow) : eyebrow}\n  ${debug ? tag(h2, PARTS.headline) : h2}`
+    : debug
+      ? tag(h2, PARTS.labelAsHeading)
+      : h2;
+  const section = `<section class="cs-section" id="${esc(anchor)}" aria-labelledby="${esc(hid)}">
   ${heading}
-${renderBlocks(s.blocks)}
+${renderBlocks(s.blocks, debug)}
 </section>`;
+  return debug ? tag(section, sectionInfo(s.kind)) : section;
 }
 
 // ------------------------------------------------------------------ frame
@@ -262,36 +284,49 @@ function renderFooter(doc: CaseStudyDoc): string {
   return `<footer class="cs-footer">${next}${contact}</footer>`;
 }
 
-export function renderArticle(doc: CaseStudyDoc): string {
+export interface ArticleOptions {
+  /** Add the debug attributes (see debug.ts). Off for every published page. */
+  debug?: boolean;
+}
+
+export function renderArticle(doc: CaseStudyDoc, opts: ArticleOptions = {}): string {
   const { frame } = doc;
   const anchors = sectionAnchors(doc);
   const metrics = keyMetrics(doc);
+  const debug = opts.debug === true;
+  const mark = (html: string, info: Parameters<typeof tag>[1]) => (debug ? tag(html, info) : html);
 
   const parts: string[] = [];
+  const h1 = `<h1>${inlineHtml(frame.title || 'Untitled case study')}</h1>`;
+  const subtitle = frame.subtitle ? `<p class="cs-subtitle">${inlineHtml(frame.subtitle)}</p>` : '';
   parts.push(`<header class="cs-header">
-  <h1>${inlineHtml(frame.title || 'Untitled case study')}</h1>${
-    frame.subtitle ? `\n  <p class="cs-subtitle">${inlineHtml(frame.subtitle)}</p>` : ''
-  }
+  ${mark(h1, frameInfo('title'))}${subtitle ? `\n  ${mark(subtitle, frameInfo('subtitle'))}` : ''}
 </header>`);
-  parts.push(renderMeta(doc));
+  parts.push(mark(renderMeta(doc), PARTS.meta));
   if (frame.hero) {
     const banner = frame.hero.fit === 'banner';
     const focus = banner ? ` style="--fx:${pct(frame.hero.focus.x)};--fy:${pct(frame.hero.focus.y)}"` : '';
-    parts.push(
-      `<figure class="cs-figure cs-hero${banner ? ' cs-hero--banner' : ''} wide"${focus}>${img(frame.hero, { eager: true })}${caption(frame.hero.caption)}</figure>`,
-    );
+    const hero = `<figure class="cs-figure cs-hero${banner ? ' cs-hero--banner' : ''} wide"${focus}>${img(frame.hero, { eager: true })}${caption(frame.hero.caption)}</figure>`;
+    parts.push(debug ? tag(tagCaptions(hero), frameInfo('hero')) : hero);
   }
   if (frame.summary?.trim()) {
-    parts.push(`<section class="cs-summary" aria-label="Summary"><p>${inlineHtml(frame.summary)}</p></section>`);
+    parts.push(
+      mark(`<section class="cs-summary" aria-label="Summary"><p>${inlineHtml(frame.summary)}</p></section>`, frameInfo('summary')),
+    );
   }
   if (metrics.length) {
-    parts.push(`<section class="cs-keymetrics wide" aria-label="Key results">${renderMetrics(metrics, false)}</section>`);
+    parts.push(
+      mark(
+        `<section class="cs-keymetrics wide" aria-label="Key results">${renderMetrics(metrics, false)}</section>`,
+        frameInfo('keyMetrics'),
+      ),
+    );
   }
-  parts.push(renderInlineToc(doc));
-  for (const s of doc.sections) parts.push(renderSection(s, anchors.get(s.id)!));
-  parts.push(renderFooter(doc));
+  parts.push(mark(renderInlineToc(doc), PARTS.tocInline));
+  for (const s of doc.sections) parts.push(renderSection(s, anchors.get(s.id)!, debug));
+  parts.push(mark(renderFooter(doc), frameInfo('footer')));
 
-  return `<div class="cs-body">${renderToc(doc)}<article class="cs">
+  return `<div class="cs-body">${mark(renderToc(doc), PARTS.toc)}<article class="cs">
 ${parts.filter(Boolean).join('\n')}
 </article></div>`;
 }
@@ -304,6 +339,13 @@ export interface PageOptions {
   inlineCss?: string;
   /** Font files to preload, as hrefs. */
   preload?: string[];
+  /**
+   * Debug build: add the outline overlay, toggle, and inspector (see
+   * debug.ts). Off by default; a normal page contains none of it.
+   */
+  debug?: boolean;
+  /** Link to the debug stylesheet. Only used when `debug` is set. */
+  debugCssHref?: string;
 }
 
 export function renderPage(doc: CaseStudyDoc, opts: PageOptions = {}): string {
@@ -327,15 +369,15 @@ ${description ? `<meta name="description" content="${esc(description)}">\n<meta 
 <meta property="og:type" content="article">
 ${preload}
 <script>${THEME_INIT}</script>
-${css}
+${css}${opts.debug ? `\n<link rel="stylesheet" href="${esc(opts.debugCssHref ?? 'debug.css')}">` : ''}
 </head>
 <body>
 <a class="cs-skip" href="#main">Skip to content</a>
-${THEME_BUTTON}
+${THEME_BUTTON}${opts.debug ? `\n${DEBUG_BUTTON}\n${DEBUG_PANEL}` : ''}
 <main id="main">
-${renderArticle(doc)}
+${renderArticle(doc, { debug: opts.debug })}
 </main>
-<script>${THEME_TOGGLE}</script>
+<script>${THEME_TOGGLE}</script>${opts.debug ? `\n<script>${DEBUG_SCRIPT}</script>` : ''}
 </body>
 </html>
 `;

@@ -1,0 +1,128 @@
+/*
+ * Debug overlay. Linked only in debug builds (pnpm build:debug); a published
+ * page never loads this file. It is not part of the reader's design, so it may
+ * use its own colors and small type. Everything is scoped to html[data-debug],
+ * which the toggle sets, so nothing changes until the toggle is on.
+ */
+
+.cs-debug-toggle {
+  position: absolute;
+  top: 0.75rem;
+  right: calc(var(--gutter) + 8.75rem); /* left of the Dark mode button */
+  z-index: 5;
+  min-height: 44px;
+  padding: 0 1rem;
+  font: 500 var(--step-label) / 1 var(--font-ui);
+  color: var(--text-2);
+  background: transparent;
+  border: 1px dashed var(--muted);
+  border-radius: 999px;
+  cursor: pointer;
+}
+.cs-debug-toggle[hidden] {
+  display: none;
+}
+.cs-debug-toggle[aria-pressed="true"] {
+  color: var(--bg);
+  background: var(--text);
+  border-style: solid;
+}
+
+/* One color per layer. All pass 4.5:1 with white text. */
+html[data-debug] [data-cs-layer="frame"] {
+  --dbg: #1d4ed8;
+}
+html[data-debug] [data-cs-layer="section"] {
+  --dbg: #15803d;
+}
+html[data-debug] [data-cs-layer="block"] {
+  --dbg: #b45309;
+}
+html[data-debug] [data-cs-layer="part"] {
+  --dbg: #7e22ce;
+}
+
+html[data-debug] [data-cs-name] {
+  outline: 1.5px dashed var(--dbg);
+  outline-offset: -1.5px;
+}
+html[data-debug] [data-cs-name]:not(.cs-rail) {
+  position: relative;
+}
+html[data-debug] [data-cs-name].cs-dbg-hot {
+  outline-style: solid;
+  outline-width: 2.5px;
+  background-color: color-mix(in srgb, var(--dbg) 10%, transparent);
+}
+
+/* The tag. Sections already use ::before for their divider and breaks use
+ * ::after, so sections take their tag on ::after and everything else on ::before. */
+html[data-debug] [data-cs-name]:not(.cs-section)::before,
+html[data-debug] .cs-section[data-cs-name]::after {
+  content: attr(data-cs-tag);
+  position: absolute;
+  left: 0;
+  bottom: 100%;
+  z-index: 4;
+  max-width: 100%;
+  padding: 2px 6px;
+  overflow: hidden;
+  font: 600 11px / 1.3 var(--font-ui);
+  letter-spacing: 0.02em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #fff;
+  background: var(--dbg);
+  border-radius: 3px 3px 0 0;
+  pointer-events: none;
+}
+/* The gallery scrolls (a tag above it would be clipped) and the rail starts at
+ * the top of the page (a tag above it would be off screen). Put these inside. */
+html[data-debug] .cs-gallery[data-cs-name]::before,
+html[data-debug] .cs-rail[data-cs-name]::before {
+  top: 0;
+  bottom: auto;
+  border-radius: 0 0 3px 0;
+}
+
+/* The inspector. */
+.cs-debug-panel {
+  position: fixed;
+  left: 1rem;
+  bottom: 1rem;
+  z-index: 20;
+  width: min(26rem, calc(100% - 2rem));
+  padding: 0.75rem 0.9rem;
+  font: 400 0.8125rem / 1.45 var(--font-ui);
+  color: #f5f5f5;
+  background: #161514;
+  border-radius: 8px;
+  box-shadow: 0 6px 24px rgb(0 0 0 / 0.35);
+  pointer-events: none;
+}
+.cs-debug-panel[hidden] {
+  display: none;
+}
+.cs-debug-panel p {
+  margin: 0.3rem 0 0;
+}
+.cs-debug-panel strong {
+  color: #fff;
+}
+.cs-debug-panel .cs-dbg-title {
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  color: #fff;
+}
+.cs-debug-panel .cs-dbg-meta {
+  margin: 0.1rem 0 0.4rem;
+  color: #b9b5b0;
+}
+
+@media print {
+  .cs-debug-toggle,
+  .cs-debug-panel {
+    display: none;
+  }
+}

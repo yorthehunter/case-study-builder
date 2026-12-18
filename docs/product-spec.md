@@ -186,6 +186,17 @@ The editor shows **this same renderer** while you write (WYSIWYG), so what you t
 
 ---
 
+### Debug overlay
+
+For checking that the page matches this spec. A **debug build** (`pnpm build:debug`) adds a "Debug" button next to "Dark mode". Turned on, it outlines every part of the page in a dashed line, colored by layer, with a small tag giving its name and tier (for example "Impact · Required" or "Decision"). The color shows the layer; the inspector names it. Hovering a part opens an inspector with what it represents, the reader's question (for sections), and its path (for example "Section: Process & decisions › Block: Decision").
+
+- **Layers:** frame pieces (Title, Subtitle, Metadata strip, Hero image, Summary, Key metrics, Footer links), the 12 sections, the 10 blocks, and parts (contents list, section label, section headline, captions, quote attribution).
+- **Names come from the registries** in `core/`, the same ones the checklist and the AI brief use.
+- **Never in a published page.** Normal builds contain no debug markup, stylesheet, or script. (D-045 to D-048)
+- **Not covered:** the skip link (it is off screen until focused) and the inside of a block, such as a decision's options.
+
+---
+
 ## 6. AI-ready design
 
 Goal: Claude (or any tool) can fill the document correctly with no special integration. (D-001, D-002)

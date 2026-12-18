@@ -16,6 +16,7 @@ pnpm install
 pnpm build        # writes schema/case-study.schema.json, schema/ai-brief.md, and dist/
 pnpm test         # unit tests
 pnpm check path/to/case-study.json   # what is missing, warnings, suggestions
+pnpm build:debug  # like build, but the page gets a Debug button that outlines and names every part
 pnpm typecheck
 ```
 
