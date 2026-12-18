@@ -1,0 +1,39 @@
+/* The editor's own UI. Not the reader: the reader's look lives in reader/reader.css and renders inside the preview iframe. */
+:root {
+  color-scheme: light dark;
+  --bg: #ffffff;
+  --surface: #ebeced;
+  --rule: #d3d2d3;
+  --text: #2b2420;
+  --muted: #6b625d;
+  font: 400 15px / 1.45 Inter, system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #1b1816;
+    --surface: #26221f;
+    --rule: #3a3531;
+    --text: #efeae6;
+    --muted: #a39a94;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--surface); color: var(--text); }
+.app { display: grid; grid-template-rows: auto 1fr; grid-template-columns: 1fr 18rem; height: 100vh; }
+.bar { grid-column: 1 / -1; display: flex; gap: 1rem; align-items: center; padding: 0.5rem 1rem; background: var(--bg); border-bottom: 1px solid var(--rule); }
+.muted { color: var(--muted); }
+.seg { margin-left: auto; display: flex; }
+.seg button { min-height: 44px; padding: 0 1rem; font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--rule); cursor: pointer; }
+.seg button:first-child { border-radius: 8px 0 0 8px; }
+.seg button:last-child { border-radius: 0 8px 8px 0; border-left: 0; }
+.seg button[aria-pressed="true"] { background: var(--text); color: var(--bg); }
+:focus-visible { outline: 3px solid #1d4ed8; outline-offset: 2px; }
+.stage { display: flex; justify-content: center; overflow: auto; padding: 1rem; }
+/* No border: it would take 2px from the iframe, so "phone" would be 373px wide, not 375. */
+.preview { border: 0; box-shadow: 0 0 0 1px var(--rule); border-radius: 8px; background: var(--bg); height: 100%; }
+.preview--desktop { width: 100%; }
+.preview--phone { width: 375px; flex: none; }
+.report { padding: 1rem; overflow: auto; background: var(--bg); border-left: 1px solid var(--rule); font-size: 13px; }
+.report h2 { margin: 0 0 0.5rem; font-size: 14px; }
+.report pre { margin: 0; white-space: pre-wrap; }
+.error { padding: 1rem; color: #b42318; }

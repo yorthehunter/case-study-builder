@@ -1,0 +1,113 @@
+# Editor plan (Phase 2)
+
+Status: **M0 done (2026-12-18).** M1 is next. Drafted 2026-12-18.
+
+Goal, from the spec: **write a full case study from scratch without touching JSON.**
+
+## Decisions already made (you answered these)
+
+| Question | Answer | Logged |
+|---|---|---|
+| How do you edit? | **Forms plus live preview.** Each block is a small structured form. The real reader page sits beside it and updates as you type. | D-050 |
+| Where does it run? | **Local browser app.** Autosaves in the browser, no accounts, no server. | D-051 (confirms D-017) |
+| First release | **Skeleton, checklist rail, live preview; all 10 block types; images by drag or paste with caption and alt.** | D-052 |
+| AI hand-off | **Later phase.** The brief and `pnpm check` already work from the command line. | D-053 |
+
+The editor-library spike in the spec (Tiptap, BlockNote, or custom) is **not needed**. Forms plus a preview need no block-editor library. This removes the biggest unknown and the biggest dependency risk.
+
+## What the first release is
+
+Three regions, as the spec describes:
+
+- **Left:** outline and checklist. Required, Recommended and Optional groups with covered/not covered, plus warnings (missing alt text, missing caption, needs input, integrity problems). Clicking an item jumps to that part of the form.
+- **Center:** the forms. Frame pieces first (title, subtitle, metadata, hero, summary, key metrics, footer links), then sections in reading order, each with its blocks.
+- **Right:** the live preview. The real renderer, at desktop or phone width.
+
+Also in the first release, because the goal is unreachable without them:
+
+- **Autosave** to the browser, and **Export JSON / Import JSON** so work can leave the browser, run through `pnpm check`, and build to a page. Images are exported alongside as a folder in a `.zip` so the existing `pnpm build:reader` still works on it.
+- **Move up / move down** buttons for blocks and sections (keyboard-accessible; drag to reorder comes later).
+- **Add block** picker listing the 10 block types with their descriptions.
+- **Add section** for the Recommended and Optional sections, one of each kind.
+
+### Not in the first release (deliberately)
+
+- The **`/` insert menu** and **hint suggestions** ("add a subtitle"). The hint engine exists in `core/`, but its offers need their own UI pass. Warnings it produces already show in the checklist rail.
+- **Static HTML bundle export** (the page you can host). Until then, export JSON and run `pnpm build:reader`. Next on the list after the first release.
+- **Copy brief for AI** and **import with review** (Phase 3).
+- Drag-to-reorder, undo/redo history beyond the browser's own text undo, and multi-device sync.
+
+## How it is built
+
+```
+editor/            new: Vite + React + TypeScript app (the only new UI code)
+  main.tsx, App.tsx
+  store/           document state, autosave (IndexedDB), image store
+  forms/           one small form component per block type, plus frame forms
+  panels/          checklist rail, preview pane, add-block picker
+  editor.css       the editor's own styles (a tool, not the reader)
+core/edit.ts       new: pure document operations (add/remove/move/update), tested without a browser
+reader/render.ts   small change: an optional way to map image paths to in-browser URLs
+```
+
+Key choices:
+
+1. **Document operations are pure functions in `core/edit.ts`.** `addBlock`, `removeBlock`, `moveBlock`, `updateBlock`, `addSection`, `moveSection`, `setFrameField`, and so on. Each takes a document and returns a new one. This is where the real logic and the real bugs live, so it is unit-tested without a browser, and the CLI or an AI tool can reuse it later.
+2. **The preview is an `<iframe>`** that renders `renderPage(doc)` with the reader's real CSS. Reasons: the reader's CSS cannot clash with the editor's UI; the phone preview is a real 375px viewport, so the reader's media queries respond correctly; and it cannot drift from what readers get. Neither `core/` nor `reader/` imports any Node module, so they should load in a browser; M0 confirms it.
+3. **Images** are stored in IndexedDB as files. The document keeps a path like `images/booking-flow.png`, exactly as today. The preview maps each path to a temporary in-browser URL through a new optional render setting (`resolveSrc`). **With it unset, the page output stays byte-identical**, as with `debug`. On add, the editor reads the image's real width and height (the schema and the low-resolution and extreme-shape hints need them) and requires alt text for non-decorative images.
+4. **Text fields are plain text areas** using the inline syntax the reader already understands (`**bold**`, `*italic*`, `` `code` ``, `[link](url)`), with Cmd/Ctrl+B, I and K shortcuts. The preview shows the result, including the smart-typography pass. No rich-text engine.
+5. **The editor never drops fields it does not show.** `origin`, `status` and `frame.provenance` survive every edit. A block you create gets `origin: human` and `status: draft`; editing an AI-written block keeps its origin. A test round-trips the sample through edits to prove nothing is lost.
+6. **Removing a metric block also removes it from the featured key metrics**, so the integrity check `key-metric-missing` cannot be caused by the editor. Likewise, a decision's chosen option is a pick from its option list, so `decision-choice-mismatch` cannot happen by typing.
+7. **The editor's own look** is a tool UI: plain, same warm neutral tokens and light/dark toggle, 44px touch targets, visible focus. It is **not** held to the reader's typography rules, but it is held to the contrast test. No extra design system.
+8. **Dependencies stay small:** `react`, `react-dom`, `vite` and its React plugin. IndexedDB gets a ~40-line wrapper unless a tiny library clearly earns its place. I have not checked current versions or APIs; that is part of the first milestone.
+
+## Milestones
+
+Each milestone ends with tests green, a browser check at 1440px and 375px, and the docs updated. Sizes are relative (S, M, L), not dates.
+
+| # | Milestone | Size | Done looks like |
+|---|---|---|---|
+| **M0** | **Foundations and the one real risk.** Scaffold `editor/` with Vite and React. Prove that the sample renders inside an iframe in the dev server with fonts, theme toggle and blob-URL images working, and that `core/` and `reader/` import cleanly in the browser. Add a dev-server entry so the preview tool can open it. | S | The sample case study shows in the editor's preview pane, matching `dist/` pixel for pixel. If the iframe approach fails here, I stop and tell you before building further. |
+| **M1** | **State and storage.** `core/edit.ts` with tests. Document store, autosave to IndexedDB, new/open/delete document, skeleton for a new case study (title, subtitle, summary, metadata, and the five Required sections with their prompts as placeholder text). | M | Reload the browser and your work is still there. A new document passes schema parse. |
+| **M2** | **Frame forms and checklist rail.** Forms for title, subtitle, metadata, summary, hero (with banner crop and focus point), key metrics (pick up to 3 of your metric blocks), footer links. Checklist rail wired to `buildChecklist` with jump-to links and warnings. | M | Fill in the frame by hand; the checklist updates as you type; the preview follows. |
+| **M3** | **Text blocks and sections.** Section list with headline fields, add/remove/move sections, add/remove/move blocks. Forms for paragraph, list, quote, break. | M | Write a full text-only case study from scratch; `pnpm check` on the exported JSON passes schema and integrity. |
+| **M4** | **Structured blocks.** Forms for decision (options, chosen, why, tradeoff), metric (value, label, baseline, period; value limited to 10 characters), and prototype (url, title, note, show inline or as a link). | M | The sample's Process and Impact sections can be rebuilt from nothing. |
+| **M5** | **Images.** Drag or paste, intrinsic size detection, alt and caption inline, image store. Figure, compare (before/after), and gallery forms. Hero image add and replace. Low-resolution and odd-shape warnings appear beside the image. | L | Paste a screenshot into a figure and it shows in the preview with caption and alt; a too-small image shows the existing warning. |
+| **M6** | **Export, import, and finish.** Export JSON plus images `.zip`; import it back; round-trip test against `pnpm build:reader`. Desktop and phone preview toggle. Keyboard-only pass. Editor contrast test. Docs, decision log, README. | M | Build the whole sample from scratch in the editor, export it, and `pnpm build:reader` renders the same page as the sample. |
+
+M0 is the gate. M1 to M3 give a usable text-only editor early; M5 is the biggest piece because of the image handling.
+
+## Risks, and what I will do about each
+
+- **Iframe preview with fonts and local images** may need base-URL handling. That is why M0 exists, before anything is built on it.
+- **Image storage limits.** Browsers cap IndexedDB storage and may clear it under pressure. Mitigation: show the stored size, and make Export easy and prominent. I will not claim the data is safe from the browser clearing it.
+- **Two tabs open on the same document** could overwrite each other (last write wins). Out of scope for v1; I will detect it if cheap and warn.
+- **Forms that feel stiff.** The risk of choosing forms over in-place editing. Mitigation: the preview is always next to the form, and clicking something in the preview scrolls its form into view and focuses it (using the debug overlay's tags as the lookup). If it still feels wrong after M3, in-place editing for text blocks can be added on top without changing the document model.
+- **Untested browsers.** Everything so far was checked only in the in-app browser. Safari and Firefox checks are not done. I will say so in each milestone report instead of assuming.
+- **Scope creep from the spec.** The spec's Phase 2 line lists the insert menu and hints. Those are explicitly moved out of the first release above; the spec's phase table will be updated to match.
+
+## Things to confirm before M0
+
+1. **Name.** "Case Study Builder" is still a placeholder. It only matters for the app's title bar, so it can wait.
+2. **Where the editor lives.** In this repo under `editor/`, so it shares `core/` and `reader/`. I will do that unless you object.
+3. **Section order.** The spec says the writer places sections in their own order, one section per kind. The plan includes move up and down for sections. Say if you would rather fix the order.
+
+## M0 result (2026-12-18)
+
+The iframe approach works. Measured in the in-app browser, the editor's preview of the sample matched the normal page (`dist/`) exactly:
+
+| | Normal page | Editor preview |
+|---|---|---|
+| Phone, 375 x 810 | height 10,779 px, title 335 px wide | height 10,779 px, title 335 px wide |
+| Desktop, 1140 x 810 | height 10,640 px | height 10,640 px |
+
+Also confirmed: all three fonts load in the preview, all 8 images load from in-browser (blob) URLs, the theme toggle sits inside the preview, `core/` and `reader/` import cleanly in Vite, and `vite build` succeeds.
+
+Two things M0 turned up, both handled:
+
+- **Scrollbars change the layout.** Desktop browsers take about 15px for a scrollbar, on the page and on scrolling parts such as the gallery. The phone preview therefore hides scrollbars; without that it was 15px narrower and 15px taller than a real phone. The desktop preview keeps its scrollbar. Not yet checked in Safari or Firefox.
+- **Page height depends on the preview's height.** Images are capped at 80% of the screen height, so a taller or shorter preview changes the page height slightly. This is correct reader behavior, not a bug.
+
+Known and left for M1: the preview iframe reloads on every change, which will lose the scroll position while typing. M1 will update the page without reloading it.
+
+What exists now: `pnpm dev` opens the editor at http://localhost:4410 (a preview of the sample, a Desktop/Phone switch, and a checks panel). It is a harness, not an editor yet.

@@ -11,5 +11,6 @@
     "resolveJsonModule": true,
     "types": ["node"]
   },
-  "include": ["core", "reader", "scripts", "tests"]
+  "include": ["core", "reader", "scripts", "tests"],
+  "exclude": ["editor"]
 }

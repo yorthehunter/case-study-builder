@@ -287,6 +287,22 @@ function renderFooter(doc: CaseStudyDoc): string {
 export interface ArticleOptions {
   /** Add the debug attributes (see debug.ts). Off for every published page. */
   debug?: boolean;
+  /**
+   * Map each image path in the document to the URL to load it from. The editor
+   * uses this to show images it holds in the browser. Unset, paths are used as
+   * written and the output is unchanged.
+   */
+  resolveSrc?: (src: string) => string;
+}
+
+const UNESCAPE: Record<string, string> = { '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#39;': "'" };
+
+/** Rewrite the `src` of every `<img>`. Only images; prototype iframes keep their own URLs. */
+function mapImageSrc(html: string, resolve: (src: string) => string): string {
+  return html.replace(/(<img\b[^>]*?\ssrc=")([^"]*)(")/g, (_m, pre: string, src: string, post: string) => {
+    const raw = src.replace(/&(?:amp|lt|gt|quot|#39);/g, (e) => UNESCAPE[e]!);
+    return `${pre}${esc(resolve(raw))}${post}`;
+  });
 }
 
 export function renderArticle(doc: CaseStudyDoc, opts: ArticleOptions = {}): string {
@@ -326,9 +342,10 @@ export function renderArticle(doc: CaseStudyDoc, opts: ArticleOptions = {}): str
   for (const s of doc.sections) parts.push(renderSection(s, anchors.get(s.id)!, debug));
   parts.push(mark(renderFooter(doc), frameInfo('footer')));
 
-  return `<div class="cs-body">${mark(renderToc(doc), PARTS.toc)}<article class="cs">
+  const out = `<div class="cs-body">${mark(renderToc(doc), PARTS.toc)}<article class="cs">
 ${parts.filter(Boolean).join('\n')}
 </article></div>`;
+  return opts.resolveSrc ? mapImageSrc(out, opts.resolveSrc) : out;
 }
 
 // ------------------------------------------------------------------- page
@@ -346,6 +363,8 @@ export interface PageOptions {
   debug?: boolean;
   /** Link to the debug stylesheet. Only used when `debug` is set. */
   debugCssHref?: string;
+  /** See ArticleOptions.resolveSrc. */
+  resolveSrc?: (src: string) => string;
 }
 
 export function renderPage(doc: CaseStudyDoc, opts: PageOptions = {}): string {
@@ -375,7 +394,7 @@ ${css}${opts.debug ? `\n<link rel="stylesheet" href="${esc(opts.debugCssHref ?? 
 <a class="cs-skip" href="#main">Skip to content</a>
 ${THEME_BUTTON}${opts.debug ? `\n${DEBUG_BUTTON}\n${DEBUG_PANEL}` : ''}
 <main id="main">
-${renderArticle(doc, { debug: opts.debug })}
+${renderArticle(doc, { debug: opts.debug, resolveSrc: opts.resolveSrc })}
 </main>
 <script>${THEME_TOGGLE}</script>${opts.debug ? `\n<script>${DEBUG_SCRIPT}</script>` : ''}
 </body>

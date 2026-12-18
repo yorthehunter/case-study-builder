@@ -284,7 +284,7 @@ case-study-builder/
 |---|---|---|
 | **0** | This spec, decision log, synthetic sample document. | **Done.** Draft approved to proceed. |
 | **1** | `core/` (schema, registries, checklist, hints, smart typography) and `reader/` (static page). | **Done 2026-12-17.** The sample renders on desktop and a 375px phone with no horizontal overflow; 93 unit tests cover the checklist, hints, typography, schema, reader safety, and color contrast. **Output first, because the reading experience is the product.** |
-| **2** | Editor shell: skeleton, checklist rail, `/` menu, hints, autosave, export. | Write a full case study from scratch without touching JSON. |
+| **2** | Editor, first release: forms plus live preview, skeleton, checklist rail, all 10 block types, images, autosave, JSON export and import. The `/` menu, hint suggestions and static bundle export follow. See `docs/editor-plan.md`. | Write a full case study from scratch without touching JSON. |
 | **3** | AI brief export and import-with-review. | A brief pasted into Claude fills the sample; the result imports with a per-section diff. |
 | **4** | Presets by project type, PDF export, CLI/MCP, optional hosting. | Each decided separately. |
 
@@ -302,8 +302,8 @@ Custom fonts, colors, or layouts; themes; rich text beyond the inline marks; fre
 2. **Tiers.** Three tiers (Required, Recommended, Optional) instead of the two you described. Collapse to two if you'd rather: Recommended would fold into Optional.
 3. **Serif or sans** for body text (default: serif body, sans labels).
 4. **Project-type presets** in v1, or later (default: later).
-5. **Where it lives.** Local-first browser app now with static export (default), or hosted with accounts.
-6. **Editor library.** Spike Tiptap, BlockNote, and custom before choosing.
+5. ~~**Where it lives.**~~ Resolved (D-051): local browser app, no accounts.
+6. ~~**Editor library.**~~ Resolved (D-050): structured forms plus a live preview, so no block-editor library.
 7. **Dash and quote style** for the smart-typography pass.
 
 ---
