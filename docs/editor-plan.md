@@ -1,6 +1,6 @@
 # Editor plan (Phase 2)
 
-Status: **M0 and M1 done (2026-12-18).** M2 is next. Drafted 2026-12-18.
+Status: **M0, M1 and M2 done (2026-12-18).** M3 is next. Drafted 2026-12-18.
 
 Goal, from the spec: **write a full case study from scratch without touching JSON.**
 
@@ -145,3 +145,25 @@ Problems found and fixed during M1:
 Not checked: Safari and Firefox (IndexedDB, `<dialog>` and the update path are untested there); two tabs open on the same document (last write wins, as planned); the editor layout on a narrow screen (it is a desktop tool for now); storage-full behavior beyond the simulated error.
 
 An empty section in a new document shows only its label in the preview, as the reader does for any empty section. The checklist (M2) will say what is missing.
+
+## M2 result (2026-12-18)
+
+Done looks like: fill in the frame by hand; the checklist updates as you type; the preview follows. All three hold.
+
+What was built:
+
+- **Checklist rail** (left), straight from `buildChecklist`: Required, Recommended and Optional groups with a text label for each state (not color alone), the "still to do" lines under anything not covered, counts of items waiting on you or to confirm, and a "Before you publish" list for the other warnings. Frame pieces jump to their form.
+- **Frame forms** (middle): title, subtitle, metadata (role, product, team, timeline, platform, tools, shipped), hero (how it is shown, point kept in view by click or sliders, alt, decorative, caption, remove), summary (with a word count), key metrics, footer links. Each card shows its tier, state and what is missing. A frame field written by an AI shows a Confirm note.
+- **Text shortcuts** (`editor/forms/inline-shortcuts.ts`): Cmd/Ctrl+B, I, K, with 14 tests, including that what they write is what the reader renders.
+
+Checked in the in-app browser: bold, un-bold and link by real key presses (selection kept, preview matches a fresh render); rail jump scrolls to the card and focuses its field; hero banner crop by clicking the image (preview gets `--fx:20%;--fy:75%`); key metrics untick and retick; footer address note and the "unsafe URL" warning appearing and clearing; AI-draft and waiting-on-you notes, Confirm, and the note clearing when the field is filled; a blank document and the example; layout at 1180px wide with no overflow.
+
+Left for later, on purpose:
+
+- **Adding a hero image** needs the image store (M5). The hero form works on an existing hero (the example has one).
+- **Section items** in the checklist do not link anywhere until section forms exist (M3).
+- **Keyboard-only and screen-reader passes, and the editor contrast test,** are in M6. Focus rings and 44px targets are in, but nobody has walked the editor by keyboard yet.
+
+Not checked: Safari and Firefox; narrow screens (the editor is a desktop tool, and the three columns need about 1100px).
+
+Small thing noticed: the rail does not count a waiting-on-you `meta.role` or `meta.product` (the checklist counts only title, subtitle, summary, hero and footer). The form still shows the note. Changing it means changing `core/checklist.ts`; say if you want that.

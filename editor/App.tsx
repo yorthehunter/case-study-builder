@@ -1,5 +1,7 @@
-import { useEffect, useState } from 'react';
-import { setFrameText, setMetaText } from '../core';
+import { useEffect, useMemo, useState } from 'react';
+import { buildChecklist } from '../core';
+import { FrameForms } from './forms/FrameForms';
+import { ChecklistRail } from './panels/ChecklistRail';
 import { DocumentsDialog } from './panels/DocumentsDialog';
 import { loadSampleImages } from './preview/assets';
 import { Preview, type PreviewWidth } from './preview/Preview';
@@ -12,10 +14,21 @@ const SAVE_LABEL = {
   error: 'Not saved',
 } as const;
 
+const MOD = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl+';
+
+/** Scroll to a part of the forms and put the cursor in its first field. */
+function jumpTo(anchor: string) {
+  const card = document.getElementById(anchor);
+  if (!card) return;
+  const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  card.scrollIntoView({ block: 'start', behavior: calm ? 'auto' : 'smooth' });
+  card.querySelector<HTMLElement>('input, textarea, select, button')?.focus({ preventScroll: true });
+}
+
 /**
- * M1 shell: open and switch documents, autosave, and a preview that follows
- * every edit. The form here (title, subtitle, summary, product, role) is a
- * stand-in that proves the pipeline; M2 replaces it with the real frame forms.
+ * The editor: a checklist on the left, the forms in the middle, and the real
+ * page on the right, which follows every edit. Open and switch documents from
+ * the bar; everything saves in this browser as you type.
  */
 export function App() {
   const s = useStore();
@@ -50,7 +63,7 @@ export function App() {
   }, []);
 
   const doc = s.current;
-  const frame = doc?.frame;
+  const checklist = useMemo(() => (doc ? buildChecklist(doc) : null), [doc]);
 
   return (
     <div className="app">
@@ -86,49 +99,26 @@ export function App() {
         </div>
       )}
 
-      <aside className="forms" aria-label="Edit">
-        {doc && frame ? (
-          <>
-            <h2>Basics</h2>
-            <p className="muted">A stand-in until the frame forms arrive. It exists to prove saving and the live preview.</p>
-            <label>
-              Title
-              <input value={frame.title} onChange={(e) => store.edit((d) => setFrameText(d, 'title', e.target.value))} />
-            </label>
-            <label>
-              Subtitle
-              <input
-                value={frame.subtitle ?? ''}
-                onChange={(e) => store.edit((d) => setFrameText(d, 'subtitle', e.target.value))}
-              />
-            </label>
-            <label>
-              Summary
-              <textarea
-                rows={5}
-                value={frame.summary ?? ''}
-                onChange={(e) => store.edit((d) => setFrameText(d, 'summary', e.target.value))}
-              />
-            </label>
-            <label>
-              Product
-              <input
-                value={frame.meta.product ?? ''}
-                onChange={(e) => store.edit((d) => setMetaText(d, 'product', e.target.value))}
-              />
-            </label>
-            <label>
-              Role
-              <input
-                value={frame.meta.role ?? ''}
-                onChange={(e) => store.edit((d) => setMetaText(d, 'role', e.target.value))}
-              />
-            </label>
-          </>
-        ) : (
+      {doc && checklist ? (
+        <>
+          <aside className="rail-col" aria-label="Checklist">
+            <ChecklistRail checklist={checklist} onJump={jumpTo} />
+          </aside>
+          <section className="forms" aria-label="Edit the frame">
+            <p className="forms__tip">
+              In text fields, <kbd>{MOD}B</kbd> makes the selection bold, <kbd>{MOD}I</kbd> italic and <kbd>{MOD}K</kbd> a
+              link. The preview shows the result.
+            </p>
+            <h2 className="forms__title">The page frame</h2>
+            {images && <FrameForms doc={doc} checklist={checklist} images={images} />}
+            <p className="muted forms__later">Sections and their blocks are edited in the next update.</p>
+          </section>
+        </>
+      ) : (
+        <section className="forms forms--empty" aria-label="Edit">
           <p className="muted">{s.ready ? 'No case study is open.' : 'Opening your work…'}</p>
-        )}
-      </aside>
+        </section>
+      )}
 
       <main className="stage">
         {doc && images ? (
