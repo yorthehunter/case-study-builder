@@ -3,6 +3,7 @@ export * from './constants';
 export * from './text';
 export * from './inline';
 export * from './doc';
+export * from './edit';
 export * from './blocks';
 export * from './sections';
 export * from './frame';

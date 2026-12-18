@@ -2,7 +2,7 @@
 
 A web-based builder for product design case studies. It guides the writer through the right content (a checklist of required, recommended, and optional sections), offers the right page pieces (title, subtitle, metadata, key metrics, and so on), and publishes one opinionated, highly readable layout. It is AI-ready (structured schema, brief export, import with review) but contains no AI itself.
 
-**Status:** Phase 1 done (core logic and the reader page). The editor is under way (`docs/editor-plan.md`): M0, the preview check, is done; there are no editing tools yet.
+**Status:** Phase 1 done (core logic and the reader page). The editor is under way (`docs/editor-plan.md`): M0 (preview check) and M1 (document operations, saving, live preview) are done; the editing forms arrive in M2 and M3.
 
 - [Product spec](docs/product-spec.md)
 - [Decision log](docs/decision-log.md)
@@ -17,7 +17,7 @@ pnpm build        # writes schema/case-study.schema.json, schema/ai-brief.md, an
 pnpm test         # unit tests
 pnpm check path/to/case-study.json   # what is missing, warnings, suggestions
 pnpm build:debug  # like build, but the page gets a Debug button that outlines and names every part
-pnpm dev          # editor work in progress (M0): previews the sample at http://localhost:4410
+pnpm dev          # the editor (in progress) at http://localhost:4410; saves in your browser
 pnpm build:editor # builds the editor to dist-editor/
 pnpm typecheck
 ```

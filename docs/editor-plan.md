@@ -1,6 +1,6 @@
 # Editor plan (Phase 2)
 
-Status: **M0 done (2026-12-18).** M1 is next. Drafted 2026-12-18.
+Status: **M0 and M1 done (2026-12-18).** M2 is next. Drafted 2026-12-18.
 
 Goal, from the spec: **write a full case study from scratch without touching JSON.**
 
@@ -56,7 +56,7 @@ Key choices:
 2. **The preview is an `<iframe>`** that renders `renderPage(doc)` with the reader's real CSS. Reasons: the reader's CSS cannot clash with the editor's UI; the phone preview is a real 375px viewport, so the reader's media queries respond correctly; and it cannot drift from what readers get. Neither `core/` nor `reader/` imports any Node module, so they should load in a browser; M0 confirms it.
 3. **Images** are stored in IndexedDB as files. The document keeps a path like `images/booking-flow.png`, exactly as today. The preview maps each path to a temporary in-browser URL through a new optional render setting (`resolveSrc`). **With it unset, the page output stays byte-identical**, as with `debug`. On add, the editor reads the image's real width and height (the schema and the low-resolution and extreme-shape hints need them) and requires alt text for non-decorative images.
 4. **Text fields are plain text areas** using the inline syntax the reader already understands (`**bold**`, `*italic*`, `` `code` ``, `[link](url)`), with Cmd/Ctrl+B, I and K shortcuts. The preview shows the result, including the smart-typography pass. No rich-text engine.
-5. **The editor never drops fields it does not show.** `origin`, `status` and `frame.provenance` survive every edit. A block you create gets `origin: human` and `status: draft`; editing an AI-written block keeps its origin. A test round-trips the sample through edits to prove nothing is lost.
+5. **The editor never drops fields it does not show.** `origin`, `status` and `frame.provenance` survive every edit. A block you create gets `origin: human` and `status: confirmed` (changed in M1 from `draft`, see D-058); editing an AI-written block keeps its origin. A test round-trips the sample through edits to prove nothing is lost.
 6. **Removing a metric block also removes it from the featured key metrics**, so the integrity check `key-metric-missing` cannot be caused by the editor. Likewise, a decision's chosen option is a pick from its option list, so `decision-choice-mismatch` cannot happen by typing.
 7. **The editor's own look** is a tool UI: plain, same warm neutral tokens and light/dark toggle, 44px touch targets, visible focus. It is **not** held to the reader's typography rules, but it is held to the contrast test. No extra design system.
 8. **Dependencies stay small:** `react`, `react-dom`, `vite` and its React plugin. IndexedDB gets a ~40-line wrapper unless a tiny library clearly earns its place. I have not checked current versions or APIs; that is part of the first milestone.
@@ -111,3 +111,37 @@ Two things M0 turned up, both handled:
 Known and left for M1: the preview iframe reloads on every change, which will lose the scroll position while typing. M1 will update the page without reloading it.
 
 What exists now: `pnpm dev` opens the editor at http://localhost:4410 (a preview of the sample, a Desktop/Phone switch, and a checks panel). It is a harness, not an editor yet.
+
+## M1 result (2026-12-18)
+
+Done looks like: reload the browser and your work is still there; a new document passes schema parse. Both hold.
+
+What was built:
+
+- **`core/edit.ts`**: pure operations for sections (add, remove, move, headline), blocks (add, remove, move, move to another section, update, confirm), decisions (choose an option), and the frame (title, subtitle, summary, metadata, hero, key metrics, footer links, confirm). Plus `newDocument` and `newBlock`. 43 tests, including a 400-step seeded random walk over the sample that checks, after every step, that ids stay unique, there is one section per kind, key metrics point at metric blocks, and every decision's choice is one of its options.
+- **`editor/store/`**: the document store (autosave, switching, deleting, failure handling), the IndexedDB layer, and the React hook. The saving rules have 26 tests in Node with an in-memory storage; the IndexedDB layer itself is a thin wrapper tested only in the browser.
+- **Preview updates in place** (`editor/preview/morph.ts`). The page is loaded once per document and later edits change only what differs.
+- **A stand-in form** (title, subtitle, summary, product, role) and a **Case studies** dialog (open, new, new from the example, delete with a confirm step). These exist to prove the pipeline; M2 replaces the form.
+
+Checked in the in-app browser (Chrome-like), at desktop width and the 375px phone preview:
+
+| Check | Result |
+|---|---|
+| First visit | A blank document is created and stored; "Saved in this browser" |
+| Type a title and summary | Preview updates as you type; the page is not reloaded (a marker set on the frame survives); saved after the pause |
+| Reload | Title and summary come back |
+| Open the example, scroll down, edit the title | Scroll position and loaded images stay (the scroll offset moved by one title line because the title wrapped; the browser kept the visible content in place); the open "On this page" menu stays open |
+| 120 random structural edits (add, remove, move sections and blocks, headlines, frame text) | After every one, the preview equals a fresh render; zero mismatches; the frame never reloaded. The check was shown to fail when the page is tampered with. |
+| Delete the open document | The other one opens; IndexedDB holds one record |
+| Simulated storage failure | "Not saved: <reason>" and "Try again" appear; the edit stays on screen; after fixing storage and retrying it is stored |
+| Phone preview | Exactly 375px, no horizontal overflow, matches a fresh render |
+
+Problems found and fixed during M1:
+
+- **A real data-loss hole.** An edit typed in the last 600 ms before a tab closes or navigates was not saved, even with a save-on-hide handler, because the browser does not wait for an IndexedDB write. Fixed with a synchronous last-chance copy (D-063) and re-tested: the edit survives.
+- **Image blocks cannot start empty.** The schema rejects an image with no `src`, so "add a figure" cannot create an empty slot. The editor will pick the image first and add the block after (D-059). This shapes M5's flow.
+- **Plan correction.** The plan said new blocks start as `draft`. That would flag everything a person types as unconfirmed, so they start `confirmed` (D-058).
+
+Not checked: Safari and Firefox (IndexedDB, `<dialog>` and the update path are untested there); two tabs open on the same document (last write wins, as planned); the editor layout on a narrow screen (it is a desktop tool for now); storage-full behavior beyond the simulated error.
+
+An empty section in a new document shows only its label in the preview, as the reader does for any empty section. The checklist (M2) will say what is missing.

@@ -19,8 +19,8 @@
 }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--surface); color: var(--text); }
-.app { display: grid; grid-template-rows: auto 1fr; grid-template-columns: 1fr 18rem; height: 100vh; }
-.bar { grid-column: 1 / -1; display: flex; gap: 1rem; align-items: center; padding: 0.5rem 1rem; background: var(--bg); border-bottom: 1px solid var(--rule); }
+.app { display: grid; grid-template-rows: auto auto 1fr; grid-template-columns: 22rem 1fr; height: 100vh; }
+.bar { grid-column: 1 / -1; display: flex; gap: 1rem; align-items: center; padding: 0.5rem 1rem; background: var(--bg); border-bottom: 1px solid var(--rule); flex-wrap: wrap; }
 .muted { color: var(--muted); }
 .seg { margin-left: auto; display: flex; }
 .seg button { min-height: 44px; padding: 0 1rem; font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--rule); cursor: pointer; }
@@ -28,12 +28,39 @@ body { margin: 0; background: var(--surface); color: var(--text); }
 .seg button:last-child { border-radius: 0 8px 8px 0; border-left: 0; }
 .seg button[aria-pressed="true"] { background: var(--text); color: var(--bg); }
 :focus-visible { outline: 3px solid #1d4ed8; outline-offset: 2px; }
-.stage { display: flex; justify-content: center; overflow: auto; padding: 1rem; }
+.stage { grid-row: 3; min-height: 0; display: flex; justify-content: center; overflow: auto; padding: 1rem; }
 /* No border: it would take 2px from the iframe, so "phone" would be 373px wide, not 375. */
 .preview { border: 0; box-shadow: 0 0 0 1px var(--rule); border-radius: 8px; background: var(--bg); height: 100%; }
 .preview--desktop { width: 100%; }
 .preview--phone { width: 375px; flex: none; }
-.report { padding: 1rem; overflow: auto; background: var(--bg); border-left: 1px solid var(--rule); font-size: 13px; }
-.report h2 { margin: 0 0 0.5rem; font-size: 14px; }
-.report pre { margin: 0; white-space: pre-wrap; }
 .error { padding: 1rem; color: #b42318; }
+
+button { min-height: 44px; padding: 0 1rem; font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--rule); border-radius: 8px; cursor: pointer; }
+button:hover { background: var(--surface); }
+button.danger { color: #b42318; border-color: #b42318; }
+.seg button { border-radius: 0; }
+.seg button:first-child { border-radius: 8px 0 0 8px; }
+.seg button:last-child { border-radius: 0 8px 8px 0; border-left: 0; }
+.save { font-size: 13px; color: var(--muted); }
+.save--unsaved, .save--saving { color: var(--text); }
+.save--error { color: #b42318; font-weight: 600; }
+.notice { grid-column: 1 / -1; grid-row: 2; display: flex; gap: 1rem; align-items: center; justify-content: space-between; padding: 0.5rem 1rem; background: #fef3f2; color: #7a271a; border-bottom: 1px solid #fecdca; }
+@media (prefers-color-scheme: dark) { .notice { background: #3a1a17; color: #fecdca; border-color: #7a271a; } button.danger { color: #fda29b; border-color: #fda29b; } .save--error { color: #fda29b; } }
+.forms { grid-row: 3; min-height: 0; padding: 1rem; overflow: auto; background: var(--bg); border-right: 1px solid var(--rule); display: flex; flex-direction: column; gap: 0.75rem; }
+.forms h2 { margin: 0; font-size: 16px; }
+.forms p { margin: 0; font-size: 13px; }
+.forms label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; font-weight: 600; }
+.forms input, .forms textarea { font: inherit; font-weight: 400; color: var(--text); background: var(--bg); border: 1px solid var(--rule); border-radius: 8px; padding: 0.6rem 0.7rem; min-height: 44px; }
+.forms textarea { resize: vertical; }
+.dialog { width: min(36rem, calc(100vw - 2rem)); max-height: calc(100vh - 2rem); padding: 1rem; color: var(--text); background: var(--bg); border: 1px solid var(--rule); border-radius: 12px; }
+.dialog::backdrop { background: rgb(0 0 0 / 0.4); }
+.dialog__head { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
+.dialog__head h2 { margin: 0; font-size: 16px; }
+.dialog__actions { display: flex; gap: 0.5rem; flex-wrap: wrap; margin: 1rem 0; }
+.dialog__note { font-size: 13px; margin: 1rem 0 0; }
+.doclist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.5rem; }
+.doclist__item { display: flex; gap: 0.5rem; align-items: center; padding: 0.5rem 0.75rem; border: 1px solid var(--rule); border-radius: 8px; }
+.doclist__item.is-open { background: var(--surface); }
+.doclist__text { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.doclist__text strong { overflow-wrap: anywhere; }
+.doclist__text .muted { font-size: 13px; }
