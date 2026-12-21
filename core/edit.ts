@@ -24,7 +24,7 @@
  * document it was given.
  */
 import { BLOCKS } from './blocks';
-import { GALLERY_MAX_ITEMS, GALLERY_MIN_ITEMS, KEY_METRICS_SOFT_MAX } from './constants';
+import { DECISION_MAX_OPTIONS, DECISION_MIN_OPTIONS, GALLERY_MAX_ITEMS, GALLERY_MIN_ITEMS, KEY_METRICS_SOFT_MAX } from './constants';
 import { allBlocks } from './doc';
 import {
   Block as BlockSchema,
@@ -322,7 +322,7 @@ export function updateBlock<T extends BlockType>(doc: CaseStudyDoc, blockId: str
   if (!('origin' in change) && !('status' in change) && prev.status === 'needsInput') {
     next = { ...next, origin: 'human', status: 'confirmed' };
   }
-  if (prev.type === 'decision' && next.type === 'decision') next = keepChoiceOnAnOption(prev, next);
+  if (prev.type === 'decision' && next.type === 'decision') next = keepChoiceOnAnOption(prev, next, 'choice' in change);
   return withSection(doc, si, { ...section, blocks: replaceAt(section.blocks, bi, next) });
 }
 
@@ -414,13 +414,22 @@ export function confirmBlock(doc: CaseStudyDoc, blockId: string): CaseStudyDoc {
 }
 
 /**
- * After a decision changed, make sure `choice` still names an option. The
- * choice follows its option when that option is renamed (same position), and
- * falls back to the first option when the option was removed.
+ * After a decision changed, make sure `choice` still names an option.
+ *
+ * When options were only edited (the same number as before), the choice follows
+ * its option by position: renaming the chosen one renames the choice, and
+ * typing into another option never steals it, even when two options still have
+ * the same (empty) label. A choice the caller sets itself is taken as given,
+ * as long as it names an option. When the number changed, the choice stays if it still
+ * names an option, and otherwise falls to the option now in its place, or the
+ * first one.
  */
-function keepChoiceOnAnOption(prev: BlockOf<'decision'>, next: BlockOf<'decision'>): BlockOf<'decision'> {
-  if (next.options.some((o) => o.label === next.choice)) return next;
+function keepChoiceOnAnOption(prev: BlockOf<'decision'>, next: BlockOf<'decision'>, choiceGiven: boolean): BlockOf<'decision'> {
   const was = prev.options.findIndex((o) => o.label === prev.choice);
+  if (!choiceGiven && was >= 0 && prev.options.length === next.options.length) {
+    return { ...next, choice: next.options[was]!.label };
+  }
+  if (next.options.some((o) => o.label === next.choice)) return next;
   const renamed = was >= 0 ? next.options[was] : undefined;
   return { ...next, choice: (renamed ?? next.options[0])?.label ?? '' };
 }
@@ -433,6 +442,56 @@ export function setDecisionChoice(doc: CaseStudyDoc, blockId: string, optionInde
   const option = block.options[optionIndex];
   if (!option) throw new EditError(`Decision "${blockId}" has no option ${optionIndex}.`);
   return updateBlock<'decision'>(doc, blockId, { choice: option.label });
+}
+
+// ------------------------------------------------------------ decision options
+
+type DecisionOption = BlockOf<'decision'>['options'][number];
+
+function decisionOptions(doc: CaseStudyDoc, blockId: string): readonly DecisionOption[] {
+  const { si, bi } = locate(doc, blockId);
+  const block = doc.sections[si]!.blocks[bi]!;
+  if (block.type !== 'decision') throw new EditError(`Block "${blockId}" is not a decision.`);
+  return block.options;
+}
+
+/**
+ * Change an option's label or note. The choice follows its option when that
+ * option is renamed (see `keepChoiceOnAnOption`), so renaming never breaks it.
+ */
+export function setDecisionOption(doc: CaseStudyDoc, blockId: string, index: number, patch: Partial<DecisionOption>): CaseStudyDoc {
+  const options = decisionOptions(doc, blockId);
+  const prev = options[index];
+  if (!prev) throw new EditError(`Decision "${blockId}" has no option ${index}.`);
+  if ((Object.keys(patch) as (keyof DecisionOption)[]).every((k) => Object.is(prev[k], patch[k]))) return doc;
+  return updateBlock<'decision'>(doc, blockId, { options: replaceAt(options, index, { ...prev, ...patch }) });
+}
+
+/** Add an empty option at the end. A decision lists at most 5 real options. */
+export function addDecisionOption(doc: CaseStudyDoc, blockId: string): CaseStudyDoc {
+  const options = decisionOptions(doc, blockId);
+  if (options.length >= DECISION_MAX_OPTIONS) {
+    throw new EditError(`A decision lists at most ${DECISION_MAX_OPTIONS} options. Keep the real alternatives.`);
+  }
+  return updateBlock<'decision'>(doc, blockId, { options: [...options, { label: '' }] });
+}
+
+/**
+ * Remove an option. A decision keeps at least 2, since one option is not a
+ * choice. If the chosen option goes, the choice moves to the option now in its place.
+ */
+export function removeDecisionOption(doc: CaseStudyDoc, blockId: string, index: number): CaseStudyDoc {
+  const options = decisionOptions(doc, blockId);
+  if (index < 0 || index >= options.length) throw new EditError(`Decision "${blockId}" has no option ${index}.`);
+  if (options.length <= DECISION_MIN_OPTIONS) {
+    throw new EditError(`A decision needs at least ${DECISION_MIN_OPTIONS} options: one option is not a choice.`);
+  }
+  return updateBlock<'decision'>(doc, blockId, { options: options.filter((_, i) => i !== index) });
+}
+
+/** Which option is chosen, by position: the first whose label is the choice. 0 when none match. */
+export function chosenIndex(block: BlockOf<'decision'>): number {
+  return Math.max(0, block.options.findIndex((o) => o.label === block.choice));
 }
 
 // --------------------------------------------------------------------- images

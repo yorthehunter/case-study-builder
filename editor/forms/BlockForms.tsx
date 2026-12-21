@@ -1,21 +1,32 @@
 import {
   BLOCKS,
+  DECISION_MAX_OPTIONS,
+  DECISION_MIN_OPTIONS,
+  DECISION_REASON_MIN_WORDS,
   GALLERY_MAX_ITEMS,
   GALLERY_MIN_ITEMS,
+  KEY_METRICS_SOFT_MAX,
   LONG_PARAGRAPH_WORDS,
+  addDecisionOption,
   blockIsEmpty,
+  chosenIndex,
   confirmBlock,
   insertListItem,
   moveGalleryImage,
   nextId,
+  removeDecisionOption,
   removeGalleryImage,
   removeListItem,
+  setDecisionChoice,
+  setDecisionOption,
+  setKeyMetrics,
   setListItem,
   splitParagraph,
   updateBlock,
   wordCount,
   type Block,
   type BlockOf,
+  type BlockPatch,
   type BlockType,
 } from '../../core';
 import { announce, jumpAfterRender } from '../focus';
@@ -23,14 +34,16 @@ import { addCompare, addFigures, addGallery, addToGallery } from '../images/acti
 import { DropTarget, PickButton } from '../images/Drop';
 import { ImageFields } from '../images/ImageFields';
 import { GALLERY_MAX, GALLERY_MIN } from '../images/intake';
-import { store } from '../store/use-store';
+import { useImageContext } from '../images/context';
+import { store, useStore } from '../store/use-store';
 import { addBlockTo, moveBlockBy, removeBlockFrom } from './actions';
 import { RichTextField } from '../rich/RichTextField';
 import { Controls } from './Controls';
 import { TextField } from './TextField';
+import { UrlField } from './UrlField';
 
-/** The text block types that have an add button of their own. Images have their own buttons (see AddBlock); decisions, metrics and prototypes have no form yet. */
-export const EDITABLE_BLOCKS: readonly BlockType[] = ['paragraph', 'list', 'quote', 'break'];
+/** The block types that have an add button of their own, in the order they are offered. Images have their own buttons (see AddBlock). */
+export const ADDABLE_BLOCKS: readonly BlockType[] = ['paragraph', 'list', 'quote', 'decision', 'metric', 'prototype', 'break'];
 
 const edit = store.edit;
 
@@ -105,10 +118,14 @@ function BlockBody({ block }: { block: Block }) {
       return <CompareForm block={block} />;
     case 'gallery':
       return <GalleryForm block={block} />;
+    case 'decision':
+      return <DecisionForm block={block} />;
+    case 'metric':
+      return <MetricForm block={block} />;
+    case 'prototype':
+      return <PrototypeForm block={block} />;
     case 'break':
       return <p className="muted block__note">A pause between parts of a long section. It has nothing to fill in.</p>;
-    default:
-      return <ReadOnlySummary block={block} />;
   }
 }
 
@@ -336,30 +353,226 @@ function GalleryForm({ block }: { block: BlockOf<'gallery'> }) {
   );
 }
 
-// ------------------------------------------------------- blocks without a form yet
+// ----------------------------------------------------------------- decision
 
-function summaryOf(block: Block): string {
-  switch (block.type) {
-    case 'decision':
-      return block.question || 'A decision with no question yet';
-    case 'metric':
-      return [block.value, block.label].filter(Boolean).join(' ') || 'A metric with no value yet';
-    case 'prototype':
-      return block.title || block.url || 'A prototype with no title yet';
-    default:
-      return '';
-  }
+function DecisionForm({ block }: { block: BlockOf<'decision'> }) {
+  const n = block.options.length;
+  const chosen = chosenIndex(block);
+  const reasonWords = wordCount(block.reason);
+  const labels = block.options.map((o) => o.label.trim().toLowerCase()).filter((l) => l !== '');
+  const repeated = new Set(labels).size < labels.length;
+  const optionId = (i: number) => `b-${block.id}-opt-${i}`;
+  return (
+    <>
+      <TextField
+        id={`b-${block.id}-question`}
+        label="The decision, as a question"
+        help="The choice that had to be made."
+        example="Where should rescheduling live?"
+        value={block.question}
+        onChange={(v) => edit((d) => updateBlock<'decision'>(d, block.id, { question: v }))}
+      />
+      <fieldset className="imgset options">
+        <legend>
+          Options you weighed ({n} of {DECISION_MAX_OPTIONS})
+        </legend>
+        <p className="field__help">The real alternatives, including the one you chose. Mark which one won.</p>
+        <ol className="items">
+          {block.options.map((option, i) => (
+            <li key={i} className="option" role="group" aria-label={`Option ${i + 1} of ${n}`}>
+              <TextField
+                id={optionId(i)}
+                label={`Option ${i + 1}`}
+                plain
+                example={i === 0 ? 'A Reschedule button in every reminder' : undefined}
+                value={option.label}
+                onChange={(v) => edit((d) => setDecisionOption(d, block.id, i, { label: v }))}
+              />
+              <TextField
+                id={`${optionId(i)}-note`}
+                label={`Note on option ${i + 1} (optional)`}
+                value={option.note ?? ''}
+                onChange={(v) => edit((d) => setDecisionOption(d, block.id, i, { note: v }))}
+              />
+              <div className="option__row">
+                <label className="check">
+                  <input
+                    type="radio"
+                    name={`b-${block.id}-choice`}
+                    checked={chosen === i}
+                    disabled={option.label.trim() === ''}
+                    onChange={() => {
+                      edit((d) => setDecisionChoice(d, block.id, i));
+                      announce(`Option ${i + 1} is now the one chosen.`);
+                    }}
+                  />
+                  This is the one I chose
+                </label>
+                <button
+                  type="button"
+                  aria-label={`Remove option ${i + 1}`}
+                  aria-disabled={n <= DECISION_MIN_OPTIONS}
+                  onClick={() => {
+                    if (n <= DECISION_MIN_OPTIONS) return;
+                    jumpAfterRender(optionId(Math.max(0, i - 1)), { scroll: false });
+                    edit((d) => removeDecisionOption(d, block.id, i));
+                    announce(i === chosen ? `Option ${i + 1} removed. The choice moved to the option now in its place.` : `Option ${i + 1} removed.`);
+                  }}
+                >
+                  Remove
+                </button>
+              </div>
+            </li>
+          ))}
+        </ol>
+        {repeated && <p className="imgfield__hint">Two options have the same label. The first one counts as chosen; give each its own name.</p>}
+        {n <= DECISION_MIN_OPTIONS && <p className="field__note">A decision keeps at least {DECISION_MIN_OPTIONS} options: one option is not a choice.</p>}
+        <button
+          type="button"
+          aria-disabled={n >= DECISION_MAX_OPTIONS}
+          onClick={() => {
+            if (n >= DECISION_MAX_OPTIONS) return;
+            jumpAfterRender(optionId(n), { scroll: false });
+            edit((d) => addDecisionOption(d, block.id));
+          }}
+        >
+          Add an option
+        </button>
+        {n >= DECISION_MAX_OPTIONS && <p className="field__note">Five is the most. Keep the alternatives that were real.</p>}
+      </fieldset>
+      <TextField
+        id={`b-${block.id}-reason`}
+        label="Why it won"
+        help="Name the evidence or the constraint, not just the preference."
+        example="Four of six testers never scrolled to the footer link, but all six tapped a button in the reminder."
+        rows={3}
+        value={block.reason}
+        onChange={(v) => edit((d) => updateBlock<'decision'>(d, block.id, { reason: v }))}
+        note={
+          reasonWords < DECISION_REASON_MIN_WORDS
+            ? 'Say why you chose it, naming the evidence or constraint.'
+            : `${reasonWords} words.`
+        }
+      />
+      <TextField
+        id={`b-${block.id}-tradeoff`}
+        label="What it cost (optional)"
+        help="What you gave up by choosing it. Honest tradeoffs read as judgment."
+        rows={2}
+        value={block.tradeoff ?? ''}
+        onChange={(v) => edit((d) => updateBlock<'decision'>(d, block.id, { tradeoff: v }))}
+      />
+    </>
+  );
 }
 
-function ReadOnlySummary({ block }: { block: Block }) {
+// ------------------------------------------------------------------- metric
+
+function MetricForm({ block }: { block: BlockOf<'metric'> }) {
+  const keyMetrics = useStore().current?.frame.keyMetrics ?? [];
+  const notes = useImageContext().hints.get(block.id) ?? [];
+  const featured = keyMetrics.includes(block.id);
+  const full = !featured && keyMetrics.length >= KEY_METRICS_SOFT_MAX;
+  const set = (patch: BlockPatch<'metric'>) => edit((d) => updateBlock<'metric'>(d, block.id, patch));
   return (
-    <div className="block__readonly">
-      <p>{summaryOf(block)}</p>
-      <p className="muted">
-        {BLOCKS[block.type].label} blocks can be edited in a later update. For now you can move or remove it, and the page
-        shows it as written.
-      </p>
-    </div>
+    <>
+      <TextField
+        id={`b-${block.id}-value`}
+        label="The number"
+        help="As it should read, kept short, copied from your own notes. Never an estimate."
+        example="−23%"
+        plain
+        value={block.value}
+        onChange={(v) => set({ value: v })}
+      />
+      {notes.map((n) => (
+        <p key={n} className="imgfield__hint">
+          {n}
+        </p>
+      ))}
+      <TextField
+        id={`b-${block.id}-label`}
+        label="What was measured"
+        example="Appointment no-shows"
+        plain
+        value={block.label}
+        onChange={(v) => set({ label: v })}
+      />
+      <TextField
+        id={`b-${block.id}-baseline`}
+        label="Compared to (optional)"
+        help="A number without a baseline means little."
+        example="from 14.2% the quarter before"
+        plain
+        value={block.baseline ?? ''}
+        onChange={(v) => set({ baseline: v })}
+      />
+      <TextField
+        id={`b-${block.id}-period`}
+        label="Over what time (optional)"
+        example="first quarter after launch"
+        plain
+        value={block.period ?? ''}
+        onChange={(v) => set({ period: v })}
+      />
+      <label className="check">
+        <input
+          type="checkbox"
+          checked={featured}
+          disabled={full}
+          onChange={(e) =>
+            edit((d) => setKeyMetrics(d, e.target.checked ? [...d.frame.keyMetrics, block.id] : d.frame.keyMetrics.filter((id) => id !== block.id)))
+          }
+        />
+        Feature this at the top of the page
+      </label>
+      {full && <p className="field__note">Three are already featured. Untick one in the Key metrics card to choose this one.</p>}
+      <p className="field__note">Metrics placed one after another show together as one row.</p>
+    </>
+  );
+}
+
+// ---------------------------------------------------------------- prototype
+
+function PrototypeForm({ block }: { block: BlockOf<'prototype'> }) {
+  const set = (patch: BlockPatch<'prototype'>) => edit((d) => updateBlock<'prototype'>(d, block.id, patch));
+  return (
+    <>
+      <UrlField
+        id={`b-${block.id}-url`}
+        label="Address"
+        help="A link to a live prototype or product that anyone can open."
+        example="https://www.figma.com/proto/..."
+        value={block.url}
+        onCommit={(url) => set({ url })}
+      />
+      <TextField
+        id={`b-${block.id}-title`}
+        label="Title"
+        help="What the reader will open."
+        example="Try the new rescheduling flow"
+        plain
+        value={block.title}
+        onChange={(v) => set({ title: v })}
+      />
+      <TextField
+        id={`b-${block.id}-note`}
+        label="Where to click (optional)"
+        help="One line, so they do not have to hunt."
+        example="Tap “Reschedule” on the first reminder."
+        value={block.note ?? ''}
+        onChange={(v) => set({ note: v })}
+      />
+      <label className="check">
+        <input type="checkbox" checked={block.embed === true} onChange={(e) => set({ embed: e.target.checked ? true : undefined })} />
+        Show it on the page itself, not as a link
+      </label>
+      {block.embed === true && (
+        <p className="field__note">
+          Many sites refuse to be shown inside another page. If the frame stays blank, switch this off and the reader gets a link.
+        </p>
+      )}
+    </>
   );
 }
 
@@ -371,7 +584,7 @@ export function AddBlock({ sectionId, sectionLabel }: { sectionId: string; secti
     <div className="add" id={`add-${sectionId}`} role="group" aria-label={`Add a block to ${sectionLabel}`}>
       <p className="add__title">Add a block</p>
       <div className="add__grid">
-        {EDITABLE_BLOCKS.map((type) => (
+        {ADDABLE_BLOCKS.map((type) => (
           <button key={type} type="button" onClick={() => addBlockTo(sectionId, type)}>
             <strong>{BLOCKS[type].label}</strong>
             <span>{BLOCKS[type].description}</span>
@@ -397,7 +610,7 @@ export function AddBlock({ sectionId, sectionLabel }: { sectionId: string; secti
           </span>
         </PickButton>
       </div>
-      <p className="field__note">Decisions, metrics and prototypes can be added in a later update.</p>
+
     </div>
   );
 }

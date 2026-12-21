@@ -26,6 +26,9 @@ export const SUMMARY_SUGGEST_AFTER_COVERED = 3;
 export const OVERVIEW_MIN_WORDS = 25;
 export const ROLE_MIN_WORDS = 15;
 export const DECISION_REASON_MIN_WORDS = 5;
+/** A decision lists 2 to 5 real options. The schema says the same. */
+export const DECISION_MIN_OPTIONS = 2;
+export const DECISION_MAX_OPTIONS = 5;
 export const SOLUTION_RATIONALE_MIN_WORDS = 20;
 export const IMPACT_INTERPRETATION_MIN_WORDS = 8;
 export const RESEARCH_MIN_WORDS = 40;

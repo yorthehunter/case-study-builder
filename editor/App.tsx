@@ -97,7 +97,7 @@ export function App() {
     const out = new Map<string, string[]>();
     if (!doc) return out;
     for (const h of hintsFor(doc)) {
-      if (h.rule !== 'image-low-res' && h.rule !== 'image-extreme-shape') continue;
+      if (h.rule !== 'image-low-res' && h.rule !== 'image-extreme-shape' && h.rule !== 'metric-value-long') continue;
       const key = h.id.slice(h.rule.length + 1);
       out.set(key, [...(out.get(key) ?? []), h.message]);
     }
