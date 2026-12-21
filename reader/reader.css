@@ -486,6 +486,15 @@ figcaption {
   width: min(var(--measure), 100%);
   margin-inline: auto;
 }
+/* Image captions are always centred, on every screen. (A quote's attribution
+ * is also a figcaption; it stays beside the quote bar.) Balanced so a caption
+ * that wraps does not leave one lonely word on the last line. */
+.cs-figure figcaption,
+.cs-compare figcaption,
+.cs-gallery figcaption {
+  text-align: center;
+  text-wrap: balance;
+}
 
 .cs-compare {
   display: grid;
