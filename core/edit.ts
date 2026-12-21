@@ -24,7 +24,7 @@
  * document it was given.
  */
 import { BLOCKS } from './blocks';
-import { KEY_METRICS_SOFT_MAX } from './constants';
+import { GALLERY_MAX_ITEMS, GALLERY_MIN_ITEMS, KEY_METRICS_SOFT_MAX } from './constants';
 import { allBlocks } from './doc';
 import {
   Block as BlockSchema,
@@ -433,6 +433,72 @@ export function setDecisionChoice(doc: CaseStudyDoc, blockId: string, optionInde
   const option = block.options[optionIndex];
   if (!option) throw new EditError(`Decision "${blockId}" has no option ${optionIndex}.`);
   return updateBlock<'decision'>(doc, blockId, { choice: option.label });
+}
+
+// --------------------------------------------------------------------- images
+
+/** Which picture of an image block: the figure's own, either side of a comparison, or one gallery item. */
+export type ImageSlot = { kind: 'figure' } | { kind: 'before' } | { kind: 'after' } | { kind: 'gallery'; index: number };
+
+/**
+ * Change fields of one picture of an image block. Replacing a picture is a
+ * patch of `src`, `width` and `height`: the alt text and caption the writer
+ * wrote stay, because they usually still describe the screen.
+ */
+export function patchImage(doc: CaseStudyDoc, blockId: string, slot: ImageSlot, patch: Partial<ImageData>): CaseStudyDoc {
+  const { si, bi } = locate(doc, blockId);
+  const block = doc.sections[si]!.blocks[bi]!;
+  const same = (img: ImageData) => (Object.keys(patch) as (keyof ImageData)[]).every((k) => Object.is(img[k], patch[k]));
+  const wrong = () => new EditError(`Block "${blockId}" has no ${slot.kind} image.`);
+
+  if (slot.kind === 'figure') {
+    if (block.type !== 'figure') throw wrong();
+    return same(block) ? doc : updateBlock<'figure'>(doc, blockId, patch);
+  }
+  if (slot.kind === 'before' || slot.kind === 'after') {
+    if (block.type !== 'compare') throw wrong();
+    const prev = block[slot.kind];
+    return same(prev) ? doc : updateBlock<'compare'>(doc, blockId, { [slot.kind]: { ...prev, ...patch } });
+  }
+  if (block.type !== 'gallery') throw wrong();
+  const prev = block.items[slot.index];
+  if (!prev) throw wrong();
+  return same(prev) ? doc : updateBlock<'gallery'>(doc, blockId, { items: replaceAt(block.items, slot.index, { ...prev, ...patch }) });
+}
+
+function galleryItems(doc: CaseStudyDoc, blockId: string): readonly ImageData[] {
+  const { si, bi } = locate(doc, blockId);
+  const block = doc.sections[si]!.blocks[bi]!;
+  if (block.type !== 'gallery') throw new EditError(`Block "${blockId}" is not a gallery.`);
+  return block.items;
+}
+
+/** Add images to the end of a gallery. A gallery holds at most 8. */
+export function addGalleryImages(doc: CaseStudyDoc, blockId: string, images: readonly ImageData[]): CaseStudyDoc {
+  const items = galleryItems(doc, blockId);
+  if (images.length === 0) return doc;
+  if (items.length + images.length > GALLERY_MAX_ITEMS) {
+    throw new EditError(`A gallery holds at most ${GALLERY_MAX_ITEMS} images; this one has ${items.length}.`);
+  }
+  return updateBlock<'gallery'>(doc, blockId, { items: [...items, ...images] });
+}
+
+/** Remove one image of a gallery. A gallery keeps at least 3, as the schema requires. */
+export function removeGalleryImage(doc: CaseStudyDoc, blockId: string, index: number): CaseStudyDoc {
+  const items = galleryItems(doc, blockId);
+  if (index < 0 || index >= items.length) throw new EditError(`Gallery "${blockId}" has no image ${index}.`);
+  if (items.length <= GALLERY_MIN_ITEMS) {
+    throw new EditError(`A gallery needs at least ${GALLERY_MIN_ITEMS} images. Remove the block, or add a figure instead.`);
+  }
+  return updateBlock<'gallery'>(doc, blockId, { items: items.filter((_, i) => i !== index) });
+}
+
+/** Move one gallery image a place earlier or later in the reading order. */
+export function moveGalleryImage(doc: CaseStudyDoc, blockId: string, index: number, dir: Direction): CaseStudyDoc {
+  const items = galleryItems(doc, blockId);
+  if (index < 0 || index >= items.length) throw new EditError(`Gallery "${blockId}" has no image ${index}.`);
+  const next = moved(items, index, dir);
+  return next === items ? doc : updateBlock<'gallery'>(doc, blockId, { items: next as ImageData[] });
 }
 
 // ---------------------------------------------------------------------- frame

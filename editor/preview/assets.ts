@@ -29,6 +29,9 @@ const SAMPLE_IMAGE_URLS = import.meta.glob<string>('../../sample-data/images/*',
   eager: true,
 });
 
+/** The paths the example's pictures use ("images/hero.svg"), which a new image must not take. */
+export const SAMPLE_IMAGE_PATHS: readonly string[] = Object.keys(SAMPLE_IMAGE_URLS).map((key) => `images/${key.split('/').pop()}`);
+
 /** Load the sample's images and turn each into a blob URL, keyed by the path the document uses ("images/hero.svg"). */
 export async function loadSampleImages(): Promise<Map<string, string>> {
   const out = new Map<string, string>();

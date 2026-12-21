@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { newDocument, parseCaseStudy } from '../../core';
 import sampleJson from '../../sample-data/sample-case-study.json';
+import { imageLibrary } from '../images/browser';
 import { createDocumentStore, type StoreState } from './documents';
 import { idbStorage, localLastOpened, localRescue } from './idb';
 
@@ -9,6 +10,7 @@ export const store = createDocumentStore({
   storage: idbStorage(),
   lastOpened: localLastOpened,
   rescue: localRescue,
+  onRemoved: (id) => void imageLibrary.forgetDocument(id),
   newId: () => `cs_${crypto.randomUUID()}`,
   blank: (id) => newDocument(id),
   example: (id) => {

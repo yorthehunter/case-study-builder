@@ -89,6 +89,8 @@ export interface StoreOptions {
   example: (id: string) => CaseStudyDoc;
   /** Where the last-chance copy goes. Without one, edits made in the final moments before closing can be lost. */
   rescue?: RescueSlot;
+  /** A document was deleted: clear up what belongs to it, such as its images. */
+  onRemoved?: (id: string) => void;
   /** Pause after the last edit before saving. Default 600 ms. */
   debounceMs?: number;
   now?: () => number;
@@ -353,6 +355,7 @@ export function createDocumentStore(options: StoreOptions) {
         dirty = false;
         options.rescue?.clear();
       }
+      options.onRemoved?.(id);
       const summaries = state.summaries.filter((s) => s.id !== id);
       set({ summaries });
       if (id !== state.currentId) return;

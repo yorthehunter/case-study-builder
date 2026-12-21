@@ -5,6 +5,8 @@ interface Props {
   what: string;
   canUp: boolean;
   canDown: boolean;
+  /** False when the item must stay (a gallery keeps three images). The button stays focusable, like Up and Down at the edge. */
+  canRemove?: boolean;
   onUp: () => void;
   onDown: () => void;
   onRemove: () => void;
@@ -19,7 +21,7 @@ interface Props {
  * act at the edge stays focusable (aria-disabled, not disabled) so keyboard focus
  * is not dropped when someone moves an item to the top or bottom.
  */
-export function Controls({ what, canUp, canDown, onUp, onDown, onRemove, confirmRemove, removeWarning }: Props) {
+export function Controls({ what, canUp, canDown, canRemove = true, onUp, onDown, onRemove, confirmRemove, removeWarning }: Props) {
   const [asking, setAsking] = useState(false);
   return (
     <div className="controls">
@@ -42,7 +44,8 @@ export function Controls({ what, canUp, canDown, onUp, onDown, onRemove, confirm
         <button
           type="button"
           aria-label={`Remove ${what}`}
-          onClick={() => (confirmRemove ? setAsking(true) : onRemove())}
+          aria-disabled={!canRemove}
+          onClick={() => canRemove && (confirmRemove ? setAsking(true) : onRemove())}
         >
           Remove
         </button>

@@ -70,6 +70,10 @@ export const GENERIC_HEADLINES = new Set([
   'appendix',
 ]);
 
+/** A gallery holds this many images, at fewest and at most. The schema says the same. */
+export const GALLERY_MIN_ITEMS = 3;
+export const GALLERY_MAX_ITEMS = 8;
+
 /** Images shown full width are up to 960 CSS px wide. Narrower raster files get blurry. */
 export const MIN_IMAGE_WIDTH = 1000;
 /** Gallery and compare cells are about half that wide. */

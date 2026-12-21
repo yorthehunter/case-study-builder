@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { buildChecklist } from '../core';
+import { buildChecklist, hintsFor, imagePaths } from '../core';
 import { addSectionOfKind } from './forms/actions';
 import { FrameForms } from './forms/FrameForms';
 import { SectionForms } from './forms/SectionForms';
@@ -7,6 +7,11 @@ import { jumpTo, takePendingJump } from './focus';
 import type { SectionKind } from '../core';
 import { ChecklistRail } from './panels/ChecklistRail';
 import { DocumentsDialog } from './panels/DocumentsDialog';
+import { imageLibrary, useImageLibrary } from './images/browser';
+import { ImageContext, type ImageContextValue } from './images/context';
+import { formatBytes } from './images/intake';
+import { useImageNotice, imageNotice } from './images/notice';
+import { guardStrayDrops, handlePaste } from './images/paste';
 import { loadSampleImages } from './preview/assets';
 import { Preview, type PreviewWidth } from './preview/Preview';
 import { store, useStore } from './store/use-store';
@@ -27,13 +32,25 @@ const MOD = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator
  */
 export function App() {
   const s = useStore();
-  const [images, setImages] = useState<Map<string, string> | null>(null);
+  const [sampleImages, setSampleImages] = useState<Map<string, string> | null>(null);
+  const library = useImageLibrary();
+  const imageNote = useImageNotice();
   const [width, setWidth] = useState<PreviewWidth>('desktop');
   const [docsOpen, setDocsOpen] = useState(false);
 
   useEffect(() => {
     void store.init();
-    loadSampleImages().then(setImages);
+    loadSampleImages().then(setSampleImages);
+  }, []);
+
+  // Paste puts an image where the cursor is; a file dropped outside a drop area must not replace the editor with the file.
+  useEffect(() => {
+    document.addEventListener('paste', handlePaste, true);
+    const unguard = guardStrayDrops();
+    return () => {
+      document.removeEventListener('paste', handlePaste, true);
+      unguard();
+    };
   }, []);
 
   // Write pending edits when the tab is hidden or closed, and warn if something could not be saved.
@@ -58,6 +75,35 @@ export function App() {
   }, []);
 
   const doc = s.current;
+  const docId = doc?.id;
+
+  // The images follow the open case study. Once they are loaded, pictures nothing refers to any more
+  // (replaced or removed ones) are cleared out, judged against the document as it was when opened.
+  useEffect(() => {
+    if (!docId) return;
+    const stored = store.getState().current;
+    if (!stored) return;
+    const referenced = imagePaths(stored);
+    void imageLibrary.open(docId).then(() => imageLibrary.sweep(docId, referenced));
+  }, [docId]);
+
+  // Pictures of the example come from the bundle; the writer's own come from browser storage and win on a clash.
+  const imagesReady = sampleImages !== null && (!docId || library.docId === docId);
+  const images = useMemo(
+    () => (imagesReady ? new Map([...sampleImages!, ...library.urls]) : null),
+    [imagesReady, sampleImages, library.urls],
+  );
+  const hints = useMemo(() => {
+    const out = new Map<string, string[]>();
+    if (!doc) return out;
+    for (const h of hintsFor(doc)) {
+      if (h.rule !== 'image-low-res' && h.rule !== 'image-extreme-shape') continue;
+      const key = h.id.slice(h.rule.length + 1);
+      out.set(key, [...(out.get(key) ?? []), h.message]);
+    }
+    return out;
+  }, [doc]);
+  const imageContext = useMemo<ImageContextValue>(() => ({ urls: images ?? new Map(), hints }), [images, hints]);
 
   // After an edit that adds something (a block, a section), carry the cursor to it once it is on screen.
   useEffect(() => {
@@ -83,6 +129,7 @@ export function App() {
             Try again
           </button>
         )}
+        {library.totalBytes > 0 && <span className="save" title="Images added in this editor, stored in this browser">Images: {formatBytes(library.totalBytes)}</span>}
         <div className="seg" role="group" aria-label="Preview width">
           {(['desktop', 'phone'] as const).map((w) => (
             <button key={w} type="button" aria-pressed={width === w} onClick={() => setWidth(w)}>
@@ -92,14 +139,35 @@ export function App() {
         </div>
       </header>
 
-      {s.problem && (
-        <div className="notice" role="alert">
-          <span>{s.problem}</span>
-          <button type="button" onClick={() => store.clearProblem()}>
-            Dismiss
-          </button>
-        </div>
-      )}
+      <div className="notices">
+        {s.problem && (
+          <div className="notice" role="alert">
+            <span>{s.problem}</span>
+            <button type="button" onClick={() => store.clearProblem()}>
+              Dismiss
+            </button>
+          </div>
+        )}
+        {library.error && (
+          <div className="notice" role="alert">
+            <span>{library.error}</span>
+          </div>
+        )}
+        {imageNote && (
+          <div className={`notice${imageNote.kind === 'warning' ? ' notice--warning' : ''}`} role={imageNote.kind === 'error' ? 'alert' : 'status'}>
+            <span>
+              {imageNote.lines.map((l) => (
+                <span key={l} className="notice__line">
+                  {l}
+                </span>
+              ))}
+            </span>
+            <button type="button" onClick={() => imageNotice.clear()}>
+              Dismiss
+            </button>
+          </div>
+        )}
+      </div>
 
       {doc && checklist ? (
         <>
@@ -112,8 +180,12 @@ export function App() {
               link. The preview shows the result.
             </p>
             <h2 className="forms__title">The page frame</h2>
-            {images && <FrameForms doc={doc} checklist={checklist} images={images} />}
-            <SectionForms doc={doc} checklist={checklist} />
+            {images && (
+              <ImageContext.Provider value={imageContext}>
+                <FrameForms doc={doc} checklist={checklist} images={images} />
+                <SectionForms doc={doc} checklist={checklist} />
+              </ImageContext.Provider>
+            )}
           </section>
         </>
       ) : (

@@ -27,3 +27,15 @@ export function frameFieldIsDraft(doc: CaseStudyDoc, key: string): boolean {
 export function has(value: string | undefined): boolean {
   return value !== undefined && value.trim() !== '';
 }
+
+/** Every image path the document refers to: the hero and each image block. Used to tell which stored images are still in use. */
+export function imagePaths(doc: CaseStudyDoc): Set<string> {
+  const paths = new Set<string>();
+  if (doc.frame.hero) paths.add(doc.frame.hero.src);
+  for (const { block } of allBlocks(doc)) {
+    if (block.type === 'figure') paths.add(block.src);
+    else if (block.type === 'compare') [block.before, block.after].forEach((i) => paths.add(i.src));
+    else if (block.type === 'gallery') block.items.forEach((i) => paths.add(i.src));
+  }
+  return paths;
+}

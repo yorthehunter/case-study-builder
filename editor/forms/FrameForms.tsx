@@ -18,6 +18,9 @@ import {
   type Checklist,
   type MetaTextField,
 } from '../../core';
+import { setHeroFromFile } from '../images/actions';
+import { useImageContext } from '../images/context';
+import { DropTarget, PickButton } from '../images/Drop';
 import { store } from '../store/use-store';
 import { Card, Provenance } from './Card';
 import { TextField } from './TextField';
@@ -147,12 +150,17 @@ export function FrameForms({ doc, checklist, images }: Props) {
 function HeroForm({ doc, images }: { doc: CaseStudyDoc; images: Map<string, string> }) {
   const hero = doc.frame.hero;
   const id = useId();
+  const notes = useImageContext().hints.get('hero') ?? [];
   if (!hero) {
     return (
-      <p className="muted">
-        No hero image yet. Adding images (drag, paste or choose a file) comes in a later update. A case study started from
-        the example already has one, which you can crop and describe here.
-      </p>
+      <DropTarget className="drop" onFiles={(files) => void setHeroFromFile(files)}>
+        <p className="drop__text">
+          The opening image of the page. Drop one here, paste one while this card is selected, or choose a file. You can crop it to a banner afterwards.
+        </p>
+        <PickButton label="Choose the hero image" onFiles={(files) => void setHeroFromFile(files)}>
+          Choose an image
+        </PickButton>
+      </DropTarget>
     );
   }
   const banner = hero.fit === 'banner';
@@ -160,7 +168,7 @@ function HeroForm({ doc, images }: { doc: CaseStudyDoc; images: Map<string, stri
   return (
     <>
       <Provenance doc={doc} field="hero" />
-      <div className="hero-edit">
+      <DropTarget className="hero-edit" onFiles={(files) => void setHeroFromFile(files)}>
         <button
           type="button"
           className={`hero-pick${banner ? ' is-active' : ''}`}
@@ -179,7 +187,20 @@ function HeroForm({ doc, images }: { doc: CaseStudyDoc; images: Map<string, stri
         <p className="muted hero-edit__note">
           {banner ? 'Click the image to choose the point kept in view.' : 'Showing the whole image.'}
         </p>
-      </div>
+      </DropTarget>
+      <p className="imgfield__meta">
+        <span className="muted">
+          {hero.width} × {hero.height} px
+        </span>
+        <PickButton label="Replace the hero image" onFiles={(files) => void setHeroFromFile(files)}>
+          Replace image
+        </PickButton>
+      </p>
+      {notes.map((n) => (
+        <p key={n} className="imgfield__hint">
+          {n}
+        </p>
+      ))}
 
       <div className="field">
         <label htmlFor={`${id}-fit`}>How it is shown</label>
@@ -214,7 +235,7 @@ function HeroForm({ doc, images }: { doc: CaseStudyDoc; images: Map<string, stri
       )}
 
       <TextField
-        id={`${id}-alt`}
+        id="hero-alt"
         label="Alt text"
         help="What the image shows and why it matters, for people who cannot see it."
         rows={3}
