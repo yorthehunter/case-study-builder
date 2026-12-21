@@ -14,12 +14,14 @@ const STATE = {
 
 interface Props {
   checklist: Checklist;
-  /** Move to the form for a frame piece. Section forms arrive in the next step. */
+  /** Move to the form for a frame piece or a section. */
   onJump: (anchor: string) => void;
+  /** Add a section the document does not have yet. */
+  onAddSection: (kind: string) => void;
 }
 
 /** What is covered and what is not, for the whole case study. Frame pieces jump to their form. */
-export function ChecklistRail({ checklist, onJump }: Props) {
+export function ChecklistRail({ checklist, onJump, onAddSection }: Props) {
   const { progress, readyToPublish, strong, warnings } = checklist;
   // "Required part not covered" is already what the Required group shows.
   const others = warnings.filter((w) => w.code !== 'required-incomplete');
@@ -42,7 +44,7 @@ export function ChecklistRail({ checklist, onJump }: Props) {
           <h2 id={`rail-${tier}`}>{title}</h2>
           <ul>
             {checklist.groups[tier].map((it) => (
-              <RailItem key={it.id} item={it} onJump={onJump} />
+              <RailItem key={it.id} item={it} onJump={onJump} onAddSection={onAddSection} />
             ))}
           </ul>
         </section>
@@ -62,7 +64,15 @@ export function ChecklistRail({ checklist, onJump }: Props) {
   );
 }
 
-function RailItem({ item, onJump }: { item: ChecklistItem; onJump: (anchor: string) => void }) {
+function RailItem({
+  item,
+  onJump,
+  onAddSection,
+}: {
+  item: ChecklistItem;
+  onJump: (anchor: string) => void;
+  onAddSection: (kind: string) => void;
+}) {
   const state = STATE[item.state];
   const label = (
     <>
@@ -71,19 +81,25 @@ function RailItem({ item, onJump }: { item: ChecklistItem; onJump: (anchor: stri
       </span>
       <span className="rail__label">{item.label}</span>
       <span className="rail__state">
-        {item.scope === 'section' && !item.present ? 'Not added' : state.label}
+        {item.scope === 'section' && !item.present ? 'Add section' : state.label}
       </span>
     </>
   );
   return (
     <li className="rail__item">
-      {item.scope === 'frame' ? (
-        <button type="button" className="rail__link" onClick={() => onJump(`frame-${item.key}`)}>
-          {label}
-        </button>
-      ) : (
-        <span className="rail__link rail__link--static">{label}</span>
-      )}
+      <button
+        type="button"
+        className="rail__link"
+        onClick={() =>
+          item.scope === 'frame'
+            ? onJump(`frame-${item.key}`)
+            : item.present
+              ? onJump(`section-${item.key}`)
+              : onAddSection(item.key)
+        }
+      >
+        {label}
+      </button>
       {item.state !== 'covered' && item.missing.length > 0 && (
         <ul className="rail__missing">
           {item.missing.map((m) => (

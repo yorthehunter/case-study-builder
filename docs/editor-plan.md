@@ -1,6 +1,6 @@
 # Editor plan (Phase 2)
 
-Status: **M0, M1 and M2 done (2026-12-18).** M3 is next. Drafted 2026-12-18.
+Status: **M0, M1, M2 and M3 done (2026-12-18).** M4 is next. Drafted 2026-12-18.
 
 Goal, from the spec: **write a full case study from scratch without touching JSON.**
 
@@ -167,3 +167,30 @@ Left for later, on purpose:
 Not checked: Safari and Firefox; narrow screens (the editor is a desktop tool, and the three columns need about 1100px).
 
 Small thing noticed: the rail does not count a waiting-on-you `meta.role` or `meta.product` (the checklist counts only title, subtitle, summary, hero and footer). The form still shows the note. Changing it means changing `core/checklist.ts`; say if you want that.
+
+## M3 result (2026-12-18)
+
+Done looks like: write a whole text-only case study without touching JSON. That holds: a document with all five Required sections and paragraph, list, quote and break blocks can be written, reordered and checked entirely in the editor.
+
+What was built:
+
+- **Sections** (`editor/forms/SectionForms.tsx`): a card per section with its question, the checklist's "still to do" lines, an optional headline, its blocks, and an add-block picker. Add the sections that are not there yet from the bottom card or from the checklist rail (the rail item says "Add section"). Move up and down, remove.
+- **Blocks** (`editor/forms/BlockForms.tsx`): paragraph (with a long-paragraph note), list (Enter for the next item, Backspace on an empty one removes it), quote, break. Confirm and "waiting on you" notes on blocks an AI wrote.
+- **Focus and announcements** (`editor/focus.ts`, `editor/forms/actions.ts`): the cursor goes to what was just added, moves to a sensible place after a removal, and a polite live region says what happened and the new position.
+- **Core** (`core/edit.ts`): `setListItem`, `insertListItem`, `removeListItem`, `blockIsEmpty`, with 7 new tests (262 in all).
+
+Checked in the in-app browser, by real key presses where the keyboard matters: add paragraph (focus lands in its field, preview updates, bold shortcut works), list typing flow with Enter and Backspace, move up and down (focus stays on the button; announced), remove with and without confirmation, add a section from the rail (placed in order, cursor in its headline, "Research & discovery" in the preview), section headline in the preview, section move and remove, and the preview matching a fresh render throughout. The document the editor produced passes `pnpm check` and the checker's list agrees with the rail.
+
+Fixed during the check: adding a list put the cursor in the style dropdown rather than the first item; the dropdown now sits below the items.
+
+Left for later, on purpose:
+
+- **Undo.** Removal asks first if there is writing to lose, but cannot be undone afterwards.
+- **Editing decisions, metrics, prototypes and images** (M4 and M5). They can be moved and removed now.
+- **Keyboard-only and screen-reader passes** (M6). Labels, focus and announcements are built in; nobody has walked it with a screen reader yet.
+
+Small thing noticed: with a narrow forms column the paragraph card's move and remove buttons wrap under the title. It reads fine, but the buttons could be tighter.
+
+Fixed after M3: clicking "On this page" in the preview loaded the editor inside the preview (D-078). Found by use, not by my checks: I had verified the preview's content but never clicked a link inside it. Now covered by a check of the table of contents on desktop, the inline menu on the phone preview, the skip link and an external link.
+
+**Prototype after M3: in-place text editing (D-079 to D-082).** Paragraphs now use a Tiptap field (`editor/rich/RichTextField.tsx`) instead of a textarea; add `?plain` to the address to compare. Checked in the browser: bold, italic, bold with italic, code, links (a bare domain gets `https://`; `javascript:` is refused), Enter to split with the cursor moving to the new paragraph, paste of messy HTML, undo, and the keyboard path into the bar and back. The stored text is the same Markdown subset, written by `editor/rich/markdown.ts` using the reader's own parser. Known limits: five stars in a row where italic and bold both end and bold begins again, and `](` written inside a code span inside a link. Tiptap adds about 366 kB (120 kB gzipped) to the editor page, not to the published reader. Not done: the other text fields (list items, quote, headline, frame fields), Backspace to merge paragraphs, matching the reader's serif in the editor, Safari and Firefox, screen reader pass, phone-width editor.

@@ -16,6 +16,10 @@ interface Props {
   note?: ReactNode;
   /** Plain text only: no bold, italic or link shortcuts. */
   plain?: boolean;
+  /** Enter in a one-line field does this (for lists: start the next item). */
+  onEnter?: () => void;
+  /** Backspace in an empty field does this (for lists: remove the item). */
+  onBackspaceWhenEmpty?: () => void;
 }
 
 const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
@@ -26,7 +30,7 @@ const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigat
  * makes it a link. The preview shows the result, so no rich-text engine is
  * needed.
  */
-export function TextField({ id, label, value, onChange, help, example, rows, note, plain }: Props) {
+export function TextField({ id, label, value, onChange, help, example, rows, note, plain, onEnter, onBackspaceWhenEmpty }: Props) {
   const ref = useRef<HTMLInputElement & HTMLTextAreaElement>(null);
   const pending = useRef<{ start: number; end: number } | null>(null);
 
@@ -48,6 +52,16 @@ export function TextField({ id, label, value, onChange, help, example, rows, not
   };
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+    if (e.key === 'Enter' && onEnter && !e.shiftKey && !e.nativeEvent.isComposing) {
+      e.preventDefault();
+      onEnter();
+      return;
+    }
+    if (e.key === 'Backspace' && onBackspaceWhenEmpty && e.currentTarget.value === '') {
+      e.preventDefault();
+      onBackspaceWhenEmpty();
+      return;
+    }
     if (plain) return;
     const action = shortcutFor(e, isMac);
     if (!action) return;

@@ -13,11 +13,22 @@ interface CardProps {
   purpose?: string;
   /** The checklist entry for this part, if it has one. Metadata has none. */
   item?: ChecklistItem;
+  /** Controls for the whole card, such as move and remove. */
+  actions?: ReactNode;
+  /** Where the "still to do" lines go. Default: under the fields. */
+  todo?: 'top' | 'bottom';
   children: ReactNode;
 }
 
 /** One part of the page, with its place in the checklist and what is still missing. */
-export function Card({ anchor, title, purpose, item, children }: CardProps) {
+export function Card({ anchor, title, purpose, item, actions, todo = 'bottom', children }: CardProps) {
+  const todoList = item && item.state !== 'covered' && item.missing.length > 0 && (
+    <ul className="todo" aria-label={`Still to do for ${title}`}>
+      {item.missing.map((m) => (
+        <li key={m}>{m}</li>
+      ))}
+    </ul>
+  );
   return (
     <section className="card" id={anchor} aria-labelledby={`${anchor}-title`}>
       <header className="card__head">
@@ -29,15 +40,11 @@ export function Card({ anchor, title, purpose, item, children }: CardProps) {
           </p>
         )}
       </header>
+      {actions}
       {purpose && <p className="card__purpose">{purpose}</p>}
+      {todo === 'top' && todoList}
       {children}
-      {item && item.state !== 'covered' && item.missing.length > 0 && (
-        <ul className="todo" aria-label={`Still to do for ${title}`}>
-          {item.missing.map((m) => (
-            <li key={m}>{m}</li>
-          ))}
-        </ul>
-      )}
+      {todo === 'bottom' && todoList}
     </section>
   );
 }

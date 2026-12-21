@@ -1,6 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import { buildChecklist } from '../core';
+import { addSectionOfKind } from './forms/actions';
 import { FrameForms } from './forms/FrameForms';
+import { SectionForms } from './forms/SectionForms';
+import { jumpTo, takePendingJump } from './focus';
+import type { SectionKind } from '../core';
 import { ChecklistRail } from './panels/ChecklistRail';
 import { DocumentsDialog } from './panels/DocumentsDialog';
 import { loadSampleImages } from './preview/assets';
@@ -15,15 +19,6 @@ const SAVE_LABEL = {
 } as const;
 
 const MOD = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl+';
-
-/** Scroll to a part of the forms and put the cursor in its first field. */
-function jumpTo(anchor: string) {
-  const card = document.getElementById(anchor);
-  if (!card) return;
-  const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  card.scrollIntoView({ block: 'start', behavior: calm ? 'auto' : 'smooth' });
-  card.querySelector<HTMLElement>('input, textarea, select, button')?.focus({ preventScroll: true });
-}
 
 /**
  * The editor: a checklist on the left, the forms in the middle, and the real
@@ -63,6 +58,13 @@ export function App() {
   }, []);
 
   const doc = s.current;
+
+  // After an edit that adds something (a block, a section), carry the cursor to it once it is on screen.
+  useEffect(() => {
+    const p = takePendingJump();
+    if (p) jumpTo(p.anchor, p.scroll);
+  }, [doc]);
+
   const checklist = useMemo(() => (doc ? buildChecklist(doc) : null), [doc]);
 
   return (
@@ -102,7 +104,7 @@ export function App() {
       {doc && checklist ? (
         <>
           <aside className="rail-col" aria-label="Checklist">
-            <ChecklistRail checklist={checklist} onJump={jumpTo} />
+            <ChecklistRail checklist={checklist} onJump={(a) => jumpTo(a)} onAddSection={(k) => addSectionOfKind(k as SectionKind)} />
           </aside>
           <section className="forms" aria-label="Edit the frame">
             <p className="forms__tip">
@@ -111,7 +113,7 @@ export function App() {
             </p>
             <h2 className="forms__title">The page frame</h2>
             {images && <FrameForms doc={doc} checklist={checklist} images={images} />}
-            <p className="muted forms__later">Sections and their blocks are edited in the next update.</p>
+            <SectionForms doc={doc} checklist={checklist} />
           </section>
         </>
       ) : (
@@ -127,6 +129,8 @@ export function App() {
           <p className="muted">{s.ready ? 'Open or start a case study from “Case studies”.' : 'Loading…'}</p>
         )}
       </main>
+
+      <div id="live" className="sr-only" role="status" aria-live="polite" />
 
       <DocumentsDialog open={docsOpen} onClose={() => setDocsOpen(false)} summaries={s.summaries} currentId={s.currentId} />
     </div>

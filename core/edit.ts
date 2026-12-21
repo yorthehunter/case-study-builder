@@ -326,6 +326,84 @@ export function updateBlock<T extends BlockType>(doc: CaseStudyDoc, blockId: str
   return withSection(doc, si, { ...section, blocks: replaceAt(section.blocks, bi, next) });
 }
 
+/**
+ * Split a paragraph in two at the cursor: the block keeps `before` and a new
+ * paragraph right after it gets `after`. The new block inherits who wrote the
+ * text and whether it is confirmed, since it is the same words.
+ */
+export function splitParagraph(doc: CaseStudyDoc, blockId: string, before: string, after: string, newId: string = nextId(doc, 'b')): CaseStudyDoc {
+  const { si, bi } = locate(doc, blockId);
+  if (doc.sections[si]!.blocks[bi]!.type !== 'paragraph') throw new EditError('Only a paragraph can be split.');
+  const edited = updateBlock<'paragraph'>(doc, blockId, { text: before });
+  const kept = edited.sections[si]!.blocks[bi]!;
+  return addBlock(edited, edited.sections[si]!.id, 'paragraph', {
+    id: newId,
+    index: bi + 1,
+    with: { text: after, origin: kept.origin, status: kept.status },
+  });
+}
+
+/**
+ * Whether a block holds nothing the writer has written yet, so removing it
+ * loses nothing. Image blocks always hold an image, so they are never empty.
+ */
+export function blockIsEmpty(block: Block): boolean {
+  const blank = (s: string | undefined) => (s ?? '').trim() === '';
+  switch (block.type) {
+    case 'paragraph':
+      return blank(block.text);
+    case 'list':
+      return block.items.every(blank);
+    case 'quote':
+      return blank(block.text) && blank(block.speaker);
+    case 'decision':
+      return (
+        blank(block.question) &&
+        blank(block.reason) &&
+        blank(block.tradeoff) &&
+        block.options.every((o) => blank(o.label) && blank(o.note))
+      );
+    case 'metric':
+      return blank(block.value) && blank(block.label) && blank(block.baseline) && blank(block.period);
+    case 'prototype':
+      return blank(block.url) && blank(block.title) && blank(block.note);
+    case 'break':
+      return true;
+    default:
+      return false;
+  }
+}
+
+function listItems(doc: CaseStudyDoc, blockId: string): readonly string[] {
+  const { si, bi } = locate(doc, blockId);
+  const block = doc.sections[si]!.blocks[bi]!;
+  if (block.type !== 'list') throw new EditError(`Block "${blockId}" is not a list.`);
+  return block.items;
+}
+
+/** Change the text of one list item. */
+export function setListItem(doc: CaseStudyDoc, blockId: string, index: number, text: string): CaseStudyDoc {
+  const items = listItems(doc, blockId);
+  if (index < 0 || index >= items.length) throw new EditError(`List "${blockId}" has no item ${index}.`);
+  if (items[index] === text) return doc;
+  return updateBlock<'list'>(doc, blockId, { items: replaceAt(items, index, text) });
+}
+
+/** Add an empty item so it sits at `index` (the end if past it). */
+export function insertListItem(doc: CaseStudyDoc, blockId: string, index: number): CaseStudyDoc {
+  const items = listItems(doc, blockId).slice();
+  items.splice(Math.max(0, Math.min(index, items.length)), 0, '');
+  return updateBlock<'list'>(doc, blockId, { items });
+}
+
+/** Remove a list item. A list keeps at least one item, as the schema requires. */
+export function removeListItem(doc: CaseStudyDoc, blockId: string, index: number): CaseStudyDoc {
+  const items = listItems(doc, blockId);
+  if (items.length <= 1) throw new EditError('A list needs at least one item. Remove the block instead.');
+  if (index < 0 || index >= items.length) throw new EditError(`List "${blockId}" has no item ${index}.`);
+  return updateBlock<'list'>(doc, blockId, { items: items.filter((_, i) => i !== index) });
+}
+
 /** The writer has checked this block: it is no longer a draft or waiting for input. */
 export function confirmBlock(doc: CaseStudyDoc, blockId: string): CaseStudyDoc {
   const { si, bi } = locate(doc, blockId);

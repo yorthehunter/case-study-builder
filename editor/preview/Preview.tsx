@@ -1,6 +1,7 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import type { CaseStudyDoc } from '../../core';
 import { renderArticle, renderPage } from '../../reader/render';
+import { handlePreviewLinks } from './links';
 import { morph } from './morph';
 import { readerCssForPreview } from './assets';
 
@@ -100,6 +101,9 @@ export const Preview = forwardRef<HTMLIFrameElement, Props>(function Preview({ d
       title="Preview of the case study"
       srcDoc={html}
       onLoad={() => {
+        const page = inner.current?.contentDocument;
+        const win = inner.current?.contentWindow;
+        if (page && win) handlePreviewLinks(page, win);
         applyScrollbar();
         patch(); // an edit may have landed between building the page and loading it
         onLoad?.();

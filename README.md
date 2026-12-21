@@ -2,7 +2,7 @@
 
 A web-based builder for product design case studies. It guides the writer through the right content (a checklist of required, recommended, and optional sections), offers the right page pieces (title, subtitle, metadata, key metrics, and so on), and publishes one opinionated, highly readable layout. It is AI-ready (structured schema, brief export, import with review) but contains no AI itself.
 
-**Status:** Phase 1 done (core logic and the reader page). The editor is under way (`docs/editor-plan.md`): M0 (preview check), M1 (document operations, saving, live preview) and M2 (frame forms and the checklist) are done; sections and blocks are edited from M3.
+**Status:** Phase 1 done (core logic and the reader page). The editor is under way (`docs/editor-plan.md`): M0 (preview check), M1 (document operations, saving, live preview) and M2 (frame forms and the checklist) and M3 (sections, and paragraph, list, quote and break blocks) are done. Decisions, metrics, prototypes and images are edited from M4.
 
 - [Product spec](docs/product-spec.md)
 - [Decision log](docs/decision-log.md)

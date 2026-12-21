@@ -5,6 +5,10 @@ import {
   SECTION_KINDS,
   addBlock,
   addSection,
+  blockIsEmpty,
+  insertListItem,
+  removeListItem,
+  setListItem,
   buildChecklist,
   confirmBlock,
   confirmFrameField,
@@ -26,6 +30,7 @@ import {
   setMetaShipped,
   setMetaText,
   setSectionHeadline,
+  splitParagraph,
   updateBlock,
   updateHero,
   type Block,
@@ -558,5 +563,111 @@ describe('newBlock', () => {
       expect(b.type).toBe(type);
       expect(b.id).toBe('b_1');
     }
+  });
+});
+
+describe('lists', () => {
+  const base = () => {
+    let doc = freeze(newDocument('cs_l'));
+    doc = addBlock(doc, 's_1', 'list', { id: 'b_list' });
+    return doc;
+  };
+  const items = (doc: CaseStudyDoc) => (block(doc, 'b_list') as { items: string[] }).items;
+
+  it('start with one empty item, and items can be set, inserted and removed', () => {
+    let doc = base();
+    expect(items(doc)).toEqual(['']);
+    doc = setListItem(doc, 'b_list', 0, 'First');
+    doc = insertListItem(doc, 'b_list', 1);
+    doc = setListItem(doc, 'b_list', 1, 'Third');
+    doc = insertListItem(doc, 'b_list', 1);
+    doc = setListItem(doc, 'b_list', 1, 'Second');
+    expect(items(doc)).toEqual(['First', 'Second', 'Third']);
+    doc = removeListItem(doc, 'b_list', 0);
+    expect(items(doc)).toEqual(['Second', 'Third']);
+    expect(parseCaseStudy(roundTrips(doc)).ok).toBe(true);
+  });
+
+  it('insert clamps the position; setting the same text changes nothing', () => {
+    let doc = setListItem(base(), 'b_list', 0, 'a');
+    expect(setListItem(doc, 'b_list', 0, 'a')).toBe(doc);
+    doc = insertListItem(doc, 'b_list', 99);
+    doc = insertListItem(doc, 'b_list', -4);
+    expect(items(doc)).toEqual(['', 'a', '']);
+  });
+
+  it('keep at least one item, and refuse bad positions and non-lists', () => {
+    const doc = base();
+    expect(() => removeListItem(doc, 'b_list', 0)).toThrow(EditError);
+    expect(() => setListItem(doc, 'b_list', 3, 'x')).toThrow(EditError);
+    const withPara = addBlock(doc, 's_1', 'paragraph', { id: 'b_p2' });
+    expect(() => setListItem(withPara, 'b_p2', 0, 'x')).toThrow(EditError);
+    expect(() => insertListItem(withPara, 'b_p2', 0)).toThrow(EditError);
+  });
+
+  it('filling in a list waiting on the writer makes it theirs', () => {
+    let doc = base();
+    doc = updateBlock<'list'>(doc, 'b_list', { status: 'needsInput', origin: 'ai' });
+    doc = setListItem(doc, 'b_list', 0, 'My item');
+    expect(block(doc, 'b_list')).toMatchObject({ origin: 'human', status: 'confirmed' });
+  });
+});
+
+describe('blockIsEmpty', () => {
+  it('is true for blocks the writer has not touched', () => {
+    for (const type of ['paragraph', 'list', 'quote', 'decision', 'metric', 'prototype', 'break'] as const) {
+      expect(blockIsEmpty(newBlock(type, 'b_1')), type).toBe(true);
+    }
+  });
+
+  it('is false once there is something to lose', () => {
+    expect(blockIsEmpty({ ...(newBlock('paragraph', 'b') as object), text: 'Hi' } as Block)).toBe(false);
+    expect(blockIsEmpty({ ...(newBlock('list', 'b') as object), items: ['', 'x'] } as Block)).toBe(false);
+    expect(blockIsEmpty({ ...(newBlock('quote', 'b') as object), speaker: 'Patient' } as Block)).toBe(false);
+    expect(blockIsEmpty({ ...(newBlock('metric', 'b') as object), value: '5%' } as Block)).toBe(false);
+    expect(blockIsEmpty({ ...(newBlock('decision', 'b') as object), reason: 'because' } as Block)).toBe(false);
+    expect(blockIsEmpty({ ...(newBlock('prototype', 'b') as object), url: 'https://e.co' } as Block)).toBe(false);
+    expect(blockIsEmpty({ ...(newBlock('paragraph', 'b') as object), text: '   ' } as Block)).toBe(true);
+  });
+
+  it('is never true for an image block, and the sample has no empty blocks other than breaks (which hold nothing)', () => {
+    const doc = sample();
+    expect(doc.sections.flatMap((s) => s.blocks).filter(blockIsEmpty).every((b) => b.type === 'break')).toBe(true);
+    const fig = addBlock(newDocument('cs_i'), 's_1', 'figure', { with: img(1) });
+    expect(blockIsEmpty(fig.sections[0]!.blocks[0]!)).toBe(false);
+  });
+});
+
+describe('splitParagraph', () => {
+  const base = () => {
+    let doc = freeze(newDocument('cs_sp'));
+    doc = addBlock(doc, 's_1', 'paragraph', { id: 'b_p' });
+    doc = addBlock(doc, 's_1', 'paragraph', { id: 'b_q' });
+    return updateBlock<'paragraph'>(doc, 'b_p', { text: 'One **two** three' });
+  };
+  const texts = (doc: CaseStudyDoc) => doc.sections[0]!.blocks.map((b) => (b as { text: string }).text);
+
+  it('keeps the first half, and puts the second in a new paragraph right after', () => {
+    const doc = splitParagraph(base(), 'b_p', 'One **two**', ' three', 'b_new');
+    expect(doc.sections[0]!.blocks.map((b) => b.id)).toEqual(['b_p', 'b_new', 'b_q']);
+    expect(texts(doc)).toEqual(['One **two**', ' three', '']);
+  });
+
+  it('gives the new paragraph the same author and status as the one it came from', () => {
+    let doc = updateBlock<'paragraph'>(base(), 'b_p', { origin: 'ai', status: 'draft' });
+    doc = splitParagraph(doc, 'b_p', 'One', 'two');
+    expect(doc.sections[0]!.blocks.slice(0, 2)).toMatchObject([{ origin: 'ai', status: 'draft' }, { origin: 'ai', status: 'draft' }]);
+  });
+
+  it('turns a block waiting on the writer into theirs, both halves', () => {
+    let doc = updateBlock<'paragraph'>(base(), 'b_p', { status: 'needsInput', origin: 'ai', text: 'Needs your input: x' });
+    doc = splitParagraph(doc, 'b_p', 'Mine', 'Also mine');
+    expect(doc.sections[0]!.blocks.slice(0, 2)).toMatchObject([{ origin: 'human', status: 'confirmed' }, { origin: 'human', status: 'confirmed' }]);
+  });
+
+  it('only works on a paragraph, and passes the schema', () => {
+    const doc = addBlock(base(), 's_1', 'quote', { id: 'b_quote' });
+    expect(() => splitParagraph(doc, 'b_quote', 'a', 'b')).toThrow(EditError);
+    expect(() => parseOrThrow(splitParagraph(base(), 'b_p', 'a', ''))).not.toThrow();
   });
 });

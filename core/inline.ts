@@ -23,18 +23,55 @@ export function isSafeUrl(url: string): boolean {
 
 const ESCAPABLE = '\\`*[]()';
 
+/**
+ * Where the `*` that closes an italic run is, or -1. Pairs of stars are bold
+ * and are skipped, but a run of three is ambiguous. If a bold is open inside
+ * the italic, the first two close it and the third closes the italic
+ * (`*a **b***`). Otherwise the first closes the italic and the other two open
+ * a bold (`*a***b**`).
+ */
 function indexOfSingleStar(s: string, from: number): number {
+  let boldOpen = false;
   for (let j = from; j < s.length; j++) {
     if (s[j] === '\\') {
       j++;
-      continue;
+    } else if (s[j] === '`') {
+      const k = s.indexOf('`', j + 1);
+      if (k > j + 1) j = k;
+    } else if (s[j] === '*') {
+      let run = 1;
+      while (s[j + run] === '*') run++;
+      if (run === 1) return j;
+      if (run === 3) return boldOpen ? j + 2 : j;
+      if (run === 2) boldOpen = !boldOpen;
+      j += run - 1;
     }
-    if (s[j] === '*') {
-      if (s[j + 1] === '*') {
-        j++;
-        continue;
-      }
-      return j;
+  }
+  return -1;
+}
+
+/**
+ * Where the `**` that closes a bold run starts, or -1. Looking for the first
+ * `**` is not enough once italic can sit inside bold: in `**a *b***` the last
+ * three stars are one star closing the italic and two closing the bold, and in
+ * `***a***` the italic opens with the bold. So an italic that is still open
+ * takes the first star of a run of three.
+ */
+function indexOfStrongClose(s: string, from: number): number {
+  let italicOpen = false;
+  for (let j = from; j < s.length; j++) {
+    const ch = s[j];
+    if (ch === '\\') {
+      j++;
+    } else if (ch === '`') {
+      const k = s.indexOf('`', j + 1);
+      if (k > j + 1) j = k;
+    } else if (ch === '*') {
+      let run = 1;
+      while (s[j + run] === '*') run++;
+      if (run === 1) italicOpen = !italicOpen;
+      else return italicOpen && run >= 3 ? j + 1 : j;
+      // A single star is handled; a longer run has returned.
     }
   }
   return -1;
@@ -67,7 +104,7 @@ export function parseInline(src: string): Inline[] {
       }
     }
     if (ch === '*' && src[i + 1] === '*') {
-      const j = src.indexOf('**', i + 2);
+      const j = indexOfStrongClose(src, i + 2);
       if (j > i + 2) {
         flush();
         out.push({ t: 'strong', c: parseInline(src.slice(i + 2, j)) });
