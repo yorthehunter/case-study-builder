@@ -1,6 +1,6 @@
 # Editor plan (Phase 2)
 
-Status: **M0, M1, M2 and M3 done (2026-12-18).** M4 is next. Drafted 2026-12-18.
+Status: **M0 to M5 done, and M4.5 (the outline rail redesign) is built** (2026-12-22), with its Figma styling pass. M6 is last. Drafted 2026-12-18.
 
 Goal, from the spec: **write a full case study from scratch without touching JSON.**
 
@@ -72,6 +72,7 @@ Each milestone ends with tests green, a browser check at 1440px and 375px, and t
 | **M2** | **Frame forms and checklist rail.** Forms for title, subtitle, metadata, summary, hero (with banner crop and focus point), key metrics (pick up to 3 of your metric blocks), footer links. Checklist rail wired to `buildChecklist` with jump-to links and warnings. | M | Fill in the frame by hand; the checklist updates as you type; the preview follows. |
 | **M3** | **Text blocks and sections.** Section list with headline fields, add/remove/move sections, add/remove/move blocks. Forms for paragraph, list, quote, break. | M | Write a full text-only case study from scratch; `pnpm check` on the exported JSON passes schema and integrity. |
 | **M4** | **Structured blocks.** Forms for decision (options, chosen, why, tradeoff), metric (value, label, baseline, period; value limited to 10 characters), and prototype (url, title, note, show inline or as a link). | M | The sample's Process and Impact sections can be rebuilt from nothing. |
+| **M4.5** | **Outline rail redesign.** Replace the three columns (checklist, forms, preview) with two: one outline rail that merges the checklist and the editors, and a full-width preview. Sections are selectable and drive the preview. Includes a new optional Cover image page piece. Planned in full below. | L | Everything the editor can do today still works from the rail, one item open at a time, with the preview scrolling to and outlining the selected section. |
 | **M5** | **Images.** Drag or paste, intrinsic size detection, alt and caption inline, image store. Figure, compare (before/after), and gallery forms. Hero image add and replace. Low-resolution and odd-shape warnings appear beside the image. | L | Paste a screenshot into a figure and it shows in the preview with caption and alt; a too-small image shows the existing warning. |
 | **M6** | **Export, import, and finish.** Export JSON plus images `.zip`; import it back; round-trip test against `pnpm build:reader`. Desktop and phone preview toggle. Keyboard-only pass. Editor contrast test. Docs, decision log, README. | M | Build the whole sample from scratch in the editor, export it, and `pnpm build:reader` renders the same page as the sample. |
 
@@ -216,3 +217,100 @@ Decisions, metrics and prototypes can be added and edited, so every block type n
 - **Checked in the browser** (a throwaway case study, deleted afterwards): add a decision from the picker, with the cursor going to its question; type options and watch the chosen mark stay put; add a third, choose it, rename it (the choice follows); remove the chosen one (the choice falls back); the minimum of 2 and the maximum of 5; a repeated name flagged; the preview shows the question, the options, "Chosen" and the reason. Metric: a number over 10 characters shows the note and the note clears when shortened; baseline and period show in the preview; the tick puts it in the key metrics at the top and in the Key metrics card. Prototype: a bare address was given https:// when leaving the field with the keyboard; an unsafe one was flagged; the link, title and note (with bold) show in the preview; inline mode and back. The preview equalled a fresh render after each step.
 - **Not checked.** Whether an inline prototype actually loads (it needs a real site that allows framing), Safari and Firefox, a screen reader, a phone-width editor.
 - **Not done.** Reordering a decision's options (add and remove only), undo.
+
+## M4.5 plan: the outline rail (drafted 2026-12-21, not started)
+
+**Why.** You prefer this as a step between today's forms and full in-page editing: cleaner now, and closer to the final vision. It trades the always-visible form column for an outline you open item by item, and needs more hover and click discovery. The design is two Figma frames in the Case Study Builder file (nodes 23:2712 with the Header card open, and 23:4219 with a paragraph open). Your answers are logged as D-096 to D-107.
+
+### What it looks like
+
+- **Two columns.** A 384px rail on the left and the preview filling the rest. The middle forms column and the separate checklist rail are gone.
+- **The slim top bar stays** (case-study list, save status, total image size, Desktop and Phone toggle), with the notices under it. There is **no doc-name chip** in the rail (D-103). The top bar is restyled in the polish pass, not now.
+- **The rail starts with the progress summary** ("4 required parts left", Required 2 of 6, Recommended 0 of 5), then a stack of cards.
+- **Header card.** Cover image, Title, Subtitle, Metadata, Hero image, in page order, as in the mock.
+- **Page card** (D-102), right after Header: Summary and Key metrics. **Footer links** have a card of their own at the bottom of the page order, after the sections.
+- **One card per section**, in page order, named like the page (CONTEXT AND PROBLEM) with the section's guidance line under the name. Each card has a "…" menu with **Move up and Move down** (D-107).
+- **Sections the document does not have yet** show as **dimmed placeholder cards** in page order, with an Add button, so Recommended ones (Research, Validation) stay visible as things to do (D-104). Optional sections you have not added are offered only from Add Section.
+- **Each card is a list of rows, 44px tall** (D-105). A frame row shows an icon, its name and its status ("required", "recommended", or a green check when covered). A section card shows a **Heading** row, then one row per block in order, named by the block's type and its number among blocks of that type in that section: "Paragraph 1", "Paragraph 2", "Image (demo-positioning.png)". A required section with nothing yet shows "No content yet, required".
+- **Selecting a section** (clicking its card) scrolls the preview to it and outlines its content with the debug outlines and blue tags. Selecting Header scrolls to the top and outlines the cover, title, subtitle, metadata and hero. Selecting the Page card or Footer links does the same for those parts.
+- **Opening an item** (clicking a row) expands its editor inline. **Only one item is open at a time**, across the whole rail. Opening an item also selects its section, so the section's outlines stay on, and the open item gets a stronger outline. Opening another item closes the first. Escape closes it.
+- **A "…" menu on the open item** holds Move up, Move down, Remove (it keeps today's in-place "Remove it for good" step) and Confirm draft for AI-written items.
+- **Add controls.** "Add …" inside a card opens the block picker. **"Add Section" is a faint line with a small plus between every two cards, always visible, stronger on hover and focus** (D-106). It inserts a section of a kind the document lacks.
+- **A help card** at the bottom of the rail follows the open item: what it is, what readers want from it, format advice (the mock's "Title, required" card). With nothing open it shows the selected section's guidance.
+- **"Before you publish" warnings** (missing alt text, needs input, integrity problems) are a collapsible card just above the help card. The mock has no place for them; this is my default, so say if you want them elsewhere.
+- **The preview is read-only.** Clicking blocks in the page does nothing in this version. The rail drives it.
+- **The text editor stays rich** (bold, italic, code, link), restyled to sit in the mock's text box.
+
+### The new Cover image piece (D-101)
+
+The mock shows an optional cover image above the title ("1500 x 600 or larger recommended", with Reposition and Add Caption). It is a **real page piece**, separate from the hero image, so it touches more than the editor:
+
+- `core/schema.ts` and `core/frame.ts`: a new optional frame piece `cover` (tier optional, first in page order) with an image path, alt text, optional caption and a focus point for repositioning, like the hero's.
+- `core/checklist.ts`, `core/hints.ts`, `core/brief.ts`, `core/integrity.ts`: the checklist row, the image-size and alt-text rules, the AI brief's description of the piece, and the image-path check, so an AI tool is told about it.
+- `reader/render.ts`, `reader/reader.css`, `reader/debug.ts`: render it full-bleed above the title, with its debug tag. Pages with no cover stay byte-identical.
+- The sample: a synthetic cover image, so the example shows the piece.
+- Tests for each of these, as for the other pieces.
+
+### What stays as it is
+
+`core/` apart from the cover, the store, autosave, images, the preview's in-place update (`morph`), and every field editor. This milestone changes **where** things appear and **how you reach them**, not what a field does. The reader's output for published pages without a cover stays byte-identical (a test proves it).
+
+### How it is built
+
+1. **A pure rail model**, `editor/rail/model.ts`, with no browser code: from a document and its checklist it returns the cards (Header, Page, sections, placeholders, Footer), rows, row names, row states and which card each row belongs to. Also pure: `selection.ts` (a small reducer: select a card, open an item, close, and what happens when the open item is removed or moved) and `help.ts` (which guidance text to show). All three are unit-tested without a browser, as `core/edit.ts` is.
+2. **Rows reuse the existing editors.** `BlockBody` and the frame forms move inside an expandable row, minus their `Card` chrome and the Up, Down and Remove buttons that go to the "…" menu.
+3. **Linking the preview.** The editor's preview renders with the debug attributes always on (they do nothing without the debug stylesheet), plus one new debug-only attribute carrying the block id and section id so the rail can find a block in the page. A scoped stylesheet in the frame shows outlines and tags **only** inside the selected card, and a stronger outline on the open item. Scrolling uses the page's own `scrollIntoView`, so reduced-motion settings apply. The debug toggle on a debug build is unaffected.
+4. **Focus.** Today's `jumpTo` and `jumpAfterRender` helpers assume every form is on screen. They change to "open this item, then focus its first field". After adding a block, the new row opens, its first field gets focus, and the preview scrolls to it.
+5. **Rows are buttons** with `aria-expanded` and `aria-controls`. A card has a button that selects it (`aria-current` when selected) and a live-region announcement. Menus and the Add Section lines are reachable by keyboard.
+
+### Order of work, each step checkable on its own
+
+| Step | What | Done when |
+|---|---|---|
+| 1 | **Cover image piece** in `core/` and the reader, the sample, and tests | A document with a cover passes schema and integrity; the page renders it above the title; the brief and checklist mention it; pages without one are byte-identical; all tests pass. |
+| 2 | Pure rail model, selection reducer and help resolver, with tests | Tests cover: card and row naming, row states, placeholder cards, one open at a time, removal of the open item, help fallback. No UI yet. |
+| 3 | New two-column shell, cards and rows, read-only: selecting a card scrolls and outlines it in the preview | Click each card; the preview scrolls there with outlines and tags on that part only, in light and dark, desktop and phone. |
+| 4 | Move the editors into rows: frame pieces first (including the cover), then every block type, with the "…" menu | Every field and action available today is reachable from a row. The M4 done-check still passes (rebuild Process and Impact from nothing). |
+| 5 | Add controls, Add Section lines, placeholder cards, section menus, help card, progress summary and warnings | Create every section kind and every block type from the rail alone. |
+| 6 | Remove the old rail and forms column, clean up, keyboard-only and screen-reader pass, docs | `pnpm vitest run`, typecheck and build clean; decision log and this plan updated. |
+
+I will stop and show you after steps 3 and 4, since those are where the feel of it shows. The second styling pass (matching the Figma colors, type and spacing) is a separate step after M4.5, as you asked.
+
+### Small details I chose myself (change any of them)
+
+- The cover's size guidance is the mock's "1500 x 600 or larger recommended"; a smaller image gets the existing low-resolution note, as the hero does.
+- The cover is not in the table of contents and does not count toward Required or Recommended progress (it is optional).
+- The "Page" card is named **Summary and key metrics** on screen, and the bottom card is named **Footer links**.
+- On narrow windows the rail keeps its width and the preview shrinks; a layout for phones is not part of this milestone.
+
+### Risks
+
+- **Cover scope.** The cover touches the schema, reader, brief and sample, so it grows this milestone. I do it first so the rest builds on a stable document model.
+- **Preview highlight cost.** Always-on debug attributes slightly enlarge the preview's HTML, and the in-place update compares more attributes. I will measure it on the sample before relying on it.
+- **Losing sight of the whole form.** With one item open at a time, you can no longer scan several fields together. This is the trade you chose; I will check it feels right after step 4.
+- **Discoverability.** Actions behind "…" are easy to miss. The help card and row states carry the guidance; I will revisit after you have used it.
+- **Longer rail.** 44px rows make the rail tall on a long case study; I will see how it scrolls after step 3.
+- **Not checked yet:** Safari, Firefox, and a screen reader, as for the earlier milestones.
+
+## M4.5 result (2026-12-22)
+
+The outline is the only editor. Steps 1 to 6 are done. Step 6 removed the Forms layout and the checklist rail (`editor/panels/ChecklistRail.tsx`, `editor/forms/SectionForms.tsx`, `editor/forms/Card.tsx`) and the styles they used.
+
+Checked in the in-app browser (Chromium):
+
+- **Keyboard only, with real key presses:** create a case study; open, fill and close a row; add a section and a block; Tab out of the text editor; the block and section menus, including removal and "Keep it"; a warning.
+- **Screen reader:** by inspecting names, roles, headings, landmarks and announcements, **not with VoiceOver or another screen reader.**
+
+Not checked: a real screen reader, Safari, Firefox, a phone-width editor.
+
+## M4.5 styling pass (2026-12-22)
+
+The editor now follows frames 23:2712 and 23:4219: the file's color tokens, Inter, bordered cards 48px apart, rows without separators, the open item in its own box with its name and menu, pill buttons, and the help card. The preview is full-bleed at desktop width.
+
+Also fixed on the way: hidden screen-reader text in the outline made the whole page scroll, and opening a row could leave its fields below the fold.
+
+Where it differs from the frames, on purpose: rows are 44px, not 22px (D-105); no document-name chip (D-103); the progress summary and "Before you publish", which the frames do not have, are kept; D-136 and D-138.
+
+Still different: the row icons are the editor's own drawings, not the file's Iconoir icons.
+
+Checked in the in-app browser (Chromium): light and dark, text contrast in the states opened (lowest 4.96:1), desktop and phone preview. Not checked: Safari, Firefox, a screen reader.

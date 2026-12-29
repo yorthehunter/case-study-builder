@@ -6,6 +6,13 @@
   "frame": {
     "title": "Cutting appointment no-shows by 23% in Marlow Health's booking app",
     "subtitle": "A six-month redesign of booking and reminders for a regional clinic network",
+    "cover": {
+      "src": "images/cover.svg",
+      "alt": "",
+      "decorative": true,
+      "width": 1500,
+      "height": 600
+    },
     "hero": {
       "src": "images/hero.svg",
       "alt": "Two phone screens from the redesigned flow: a reminder choice screen and a booking confirmation with a reschedule note.",

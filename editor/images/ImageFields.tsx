@@ -28,7 +28,6 @@ export function ImageFields({ blockId, slot, image, idBase, name, captionHelp }:
   const notes = hints.get(hintKey(blockId, slot)) ?? [];
   const set = (patch: Partial<ImageData>) => edit((d) => patchImage(d, blockId, slot, patch));
   const slotName = slot.kind === 'gallery' ? `gallery-${slot.index}` : slot.kind;
-  const subject = name ? `the ${name.toLowerCase()} image` : 'the image';
 
   return (
     <div className="imgfield" data-image-block={blockId} data-image-slot={slotName}>
@@ -45,7 +44,7 @@ export function ImageFields({ blockId, slot, image, idBase, name, captionHelp }:
         <span className="muted">
           {image.width} × {image.height} px
         </span>
-        <PickButton label={`Replace ${subject}`} onFiles={(files) => void replaceImage(blockId, slot, files)}>
+        <PickButton label={name ? `Replace image, ${name.toLowerCase()}` : undefined} onFiles={(files) => void replaceImage(blockId, slot, files)}>
           Replace image
         </PickButton>
       </p>

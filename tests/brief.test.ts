@@ -80,7 +80,7 @@ describe('AI brief: stays in sync with the product', () => {
   it('tells the agent about the layout decisions that shape its writing', () => {
     expect(brief).toMatch(/66 characters/);
     expect(brief).toMatch(/Do not style anything/);
-    expect(brief).toMatch(/never cropped or stretched/i);
+    expect(brief).toMatch(/never stretched, and only the cover \(and a banner hero\) is cropped/i);
     expect(brief).toMatch(/real pixel size/);
     expect(brief).toMatch(/straight quotes/);
     expect(brief).toMatch(/table of contents is built for you/);

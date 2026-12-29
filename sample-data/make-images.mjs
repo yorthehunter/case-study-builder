@@ -109,6 +109,28 @@ const flow = [
 ];
 for (const [f, l, spec] of flow) singlePhone(f, l, spec, 1200, 900);
 
+// ---- Cover: an abstract band of hills and a calendar grid. Purely decorative,
+// with nothing important near the edges, because the page crops them.
+{
+  const W = 1500;
+  const H = 600;
+  let s = '';
+  // A calm sun behind the hills.
+  s += `<circle cx="${W / 2 + 190}" cy="250" r="120" fill="${C.warnSoft}"/>`;
+  // A faint month of appointment slots, a few of them filled.
+  const filled = new Set([9, 17, 24]);
+  for (let i = 0; i < 35; i++) {
+    const x = 540 + (i % 7) * 46;
+    const y = 150 + Math.floor(i / 7) * 46;
+    s += rect(x, y, 34, 34, filled.has(i) ? C.accent : C.phone, 9);
+  }
+  // Three layers of hills, darker toward the front.
+  s += `<path d="M0 400 C 260 320, 520 440, 800 385 S 1280 310, ${W} 370 V ${H} H 0 Z" fill="${C.accentSoft}"/>`;
+  s += `<path d="M0 450 C 300 380, 600 500, 920 430 S 1340 390, ${W} 440 V ${H} H 0 Z" fill="#7fb3a8"/>`;
+  s += `<path d="M0 500 C 340 440, 700 550, 1060 480 S 1400 480, ${W} 500 V ${H} H 0 Z" fill="${C.accent}"/>`;
+  writeFileSync(join(out, 'cover.svg'), svg(W, H, s, 'Soft hills under a sun, with a small calendar grid'));
+}
+
 // ---- Hero: two phones
 {
   const W = 1600;

@@ -43,6 +43,7 @@ describe('checklist: whole document', () => {
     const c = buildChecklist(sample());
     expect(c.groups.recommended.map((i) => i.key)).toEqual(['subtitle', 'summary', 'research', 'validation', 'reflection']);
     expect(c.groups.optional.map((i) => i.key)).toEqual([
+      'cover',
       'hero',
       'keyMetrics',
       'accessibility',

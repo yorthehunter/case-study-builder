@@ -11,7 +11,9 @@ import {
   addGalleryImages,
   nextId,
   patchImage,
+  setCover,
   setHero,
+  updateCover,
   updateHero,
   type CaseStudyDoc,
   type ImageData,
@@ -164,4 +166,21 @@ export async function setHeroFromFile(files: readonly File[]) {
   if (!ok) return;
   if (!had) jumpAfterRender('hero-alt');
   announce(had ? 'Hero image replaced.' : 'Hero image added. Describe it next.');
+}
+
+/** Set the cover image, or swap it, keeping its alt text, caption and focus point. */
+export async function setCoverFromFile(files: readonly File[]) {
+  const [image] = await takeIn(files.slice(0, 1), 'cover');
+  if (!image) return;
+  const had = current()?.frame.cover !== undefined;
+  const ok = guarded(() =>
+    store.edit((d) =>
+      d.frame.cover
+        ? updateCover(d, { src: image.path, width: image.width, height: image.height })
+        : setCover(d, { ...asImage(image), focus: { x: 50, y: 50 } }),
+    ),
+  );
+  if (!ok) return;
+  if (!had) jumpAfterRender('cover-alt');
+  announce(had ? 'Cover image replaced.' : 'Cover image added. Describe it next.');
 }

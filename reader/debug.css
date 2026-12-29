@@ -76,8 +76,10 @@ html[data-debug] .cs-section[data-cs-name]::after {
   border-radius: 3px 3px 0 0;
   pointer-events: none;
 }
-/* The gallery scrolls (a tag above it would be clipped) and the rail starts at
- * the top of the page (a tag above it would be off screen). Put these inside. */
+/* The gallery scrolls (a tag above it would be clipped), and the cover and the
+ * rail start at the top of the page (a tag above them would be off screen). Put
+ * these inside. */
+html[data-debug] .cs-cover[data-cs-name]::before,
 html[data-debug] .cs-gallery[data-cs-name]::before,
 html[data-debug] .cs-rail[data-cs-name]::before {
   top: 0;

@@ -8,7 +8,6 @@ import {
   KEY_METRICS_SOFT_MAX,
   LONG_PARAGRAPH_WORDS,
   addDecisionOption,
-  blockIsEmpty,
   chosenIndex,
   confirmBlock,
   insertListItem,
@@ -29,14 +28,14 @@ import {
   type BlockPatch,
   type BlockType,
 } from '../../core';
-import { announce, jumpAfterRender } from '../focus';
+import { announce, jumpAfterRender, keepFocusInPanel } from '../focus';
 import { addCompare, addFigures, addGallery, addToGallery } from '../images/actions';
 import { DropTarget, PickButton } from '../images/Drop';
 import { ImageFields } from '../images/ImageFields';
 import { GALLERY_MAX, GALLERY_MIN } from '../images/intake';
 import { useImageContext } from '../images/context';
 import { store, useStore } from '../store/use-store';
-import { addBlockTo, moveBlockBy, removeBlockFrom } from './actions';
+import { addBlockTo } from './actions';
 import { RichTextField } from '../rich/RichTextField';
 import { Controls } from './Controls';
 import { TextField } from './TextField';
@@ -47,41 +46,7 @@ export const ADDABLE_BLOCKS: readonly BlockType[] = ['paragraph', 'list', 'quote
 
 const edit = store.edit;
 
-interface BlockCardProps {
-  block: Block;
-  sectionId: string;
-  index: number;
-  count: number;
-}
-
-/** One block in a section: its form, and move and remove. */
-export function BlockCard({ block, sectionId, index, count }: BlockCardProps) {
-  const label = BLOCKS[block.type].label;
-  return (
-    <div className="block" id={`block-${block.id}`} role="group" aria-label={`${label}, ${index + 1} of ${count}`}>
-      <div className="block__head">
-        <strong>{label}</strong>
-        <span className="muted">
-          {index + 1} of {count}
-        </span>
-        <Controls
-          what={label.toLowerCase()}
-          canUp={index > 0}
-          canDown={index < count - 1}
-          onUp={() => moveBlockBy(block.id, 'up', label)}
-          onDown={() => moveBlockBy(block.id, 'down', label)}
-          onRemove={() => removeBlockFrom(sectionId, block.id, label)}
-          confirmRemove={!blockIsEmpty(block)}
-          removeWarning="Remove it for good"
-        />
-      </div>
-      <BlockProvenance block={block} />
-      <BlockBody block={block} />
-    </div>
-  );
-}
-
-function BlockProvenance({ block }: { block: Block }) {
+export function BlockProvenance({ block }: { block: Block }) {
   if (block.status === 'confirmed') return null;
   if (block.status === 'needsInput') {
     return <p className="prov prov--needs">Waiting for a fact only you know. Fill it in and this note goes away.</p>;
@@ -89,14 +54,21 @@ function BlockProvenance({ block }: { block: Block }) {
   return (
     <p className="prov prov--draft">
       Drafted by {block.origin === 'ai' ? 'an AI tool' : 'an import'}. Check it, then confirm.
-      <button type="button" onClick={() => edit((d) => confirmBlock(d, block.id))}>
+      <button
+        type="button"
+        onClick={(e) => {
+          keepFocusInPanel(e.currentTarget);
+          edit((d) => confirmBlock(d, block.id));
+          announce('Confirmed.');
+        }}
+      >
         Confirm
       </button>
     </p>
   );
 }
 
-function BlockBody({ block }: { block: Block }) {
+export function BlockBody({ block }: { block: Block }) {
   switch (block.type) {
     case 'paragraph':
       return <ParagraphForm block={block} />;
@@ -526,7 +498,7 @@ function MetricForm({ block }: { block: BlockOf<'metric'> }) {
         />
         Feature this at the top of the page
       </label>
-      {full && <p className="field__note">Three are already featured. Untick one in the Key metrics card to choose this one.</p>}
+      {full && <p className="field__note">Three are already featured. Untick one in the Key metrics row to choose this one.</p>}
       <p className="field__note">Metrics placed one after another show together as one row.</p>
     </>
   );
@@ -581,7 +553,7 @@ function PrototypeForm({ block }: { block: BlockOf<'prototype'> }) {
 /** The buttons that add a block to the end of a section. */
 export function AddBlock({ sectionId, sectionLabel }: { sectionId: string; sectionLabel: string }) {
   return (
-    <div className="add" id={`add-${sectionId}`} role="group" aria-label={`Add a block to ${sectionLabel}`}>
+    <div className="add" role="group" aria-label={`Add a block to ${sectionLabel}`}>
       <p className="add__title">Add a block</p>
       <div className="add__grid">
         {ADDABLE_BLOCKS.map((type) => (
@@ -610,7 +582,6 @@ export function AddBlock({ sectionId, sectionLabel }: { sectionId: string; secti
           </span>
         </PickButton>
       </div>
-
     </div>
   );
 }

@@ -5,6 +5,7 @@
  */
 import { buildChecklist } from './checklist';
 import {
+  COVER_RECOMMENDED_WIDTH,
   GENERIC_HEADLINES,
   HERO_BANNER_RATIO,
   HERO_CROP_MIN_VISIBLE,
@@ -138,6 +139,11 @@ export function hintsFor(doc: CaseStudyDoc): Hint[] {
   const titleWords = wordCount(title);
 
   // ----- Frame
+  // The cover is always cropped to its band, so only its sharpness is worth a note.
+  if (frame.cover) {
+    const found = imageHints(frame.cover, { frame: 'cover' }, 'cover', COVER_RECOMMENDED_WIDTH);
+    hints.push(...found.filter((h) => h.rule === 'image-low-res'));
+  }
   if (frame.hero) {
     const banner = frame.hero.fit === 'banner';
     const found = imageHints(frame.hero, { frame: 'hero' }, 'hero', MIN_IMAGE_WIDTH);

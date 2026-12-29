@@ -1,11 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useReducer, useState } from 'react';
 import { buildChecklist, hintsFor, imagePaths } from '../core';
-import { addSectionOfKind } from './forms/actions';
-import { FrameForms } from './forms/FrameForms';
-import { SectionForms } from './forms/SectionForms';
-import { jumpTo, takePendingJump } from './focus';
-import type { SectionKind } from '../core';
-import { ChecklistRail } from './panels/ChecklistRail';
+import { announce, focusInPanel, jumpTo, takePendingJump } from './focus';
 import { DocumentsDialog } from './panels/DocumentsDialog';
 import { imageLibrary, useImageLibrary } from './images/browser';
 import { ImageContext, type ImageContextValue } from './images/context';
@@ -13,7 +8,11 @@ import { formatBytes } from './images/intake';
 import { useImageNotice, imageNotice } from './images/notice';
 import { guardStrayDrops, handlePaste } from './images/paste';
 import { loadSampleImages } from './preview/assets';
-import { Preview, type PreviewWidth } from './preview/Preview';
+import { Preview, type PreviewWidth, type Reveal } from './preview/Preview';
+import { panelId, rowForAnchor } from './rail/anchors';
+import { buildRail, type Card, type Row, type RowKey } from './rail/model';
+import { Rail } from './rail/Rail';
+import { NOTHING, select } from './rail/selection';
 import { store, useStore } from './store/use-store';
 
 const SAVE_LABEL = {
@@ -23,12 +22,10 @@ const SAVE_LABEL = {
   error: 'Not saved',
 } as const;
 
-const MOD = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl+';
-
 /**
- * The editor: a checklist on the left, the forms in the middle, and the real
- * page on the right, which follows every edit. Open and switch documents from
- * the bar; everything saves in this browser as you type.
+ * The editor: an outline of the page on the left, where its parts are edited,
+ * and the real page on the right, which follows every edit. Open and switch
+ * documents from the bar; everything saves in this browser as you type.
  */
 export function App() {
   const s = useStore();
@@ -37,6 +34,10 @@ export function App() {
   const imageNote = useImageNotice();
   const [width, setWidth] = useState<PreviewWidth>('desktop');
   const [docsOpen, setDocsOpen] = useState(false);
+  const [selection, dispatch] = useReducer(select, NOTHING);
+  // What the preview should scroll to. Counted, so picking the same thing again scrolls back to it.
+  const [reveal, setReveal] = useState<Reveal>({ n: 0, row: null });
+  const show = (row: RowKey | null) => setReveal((r) => ({ n: r.n + 1, row }));
 
   useEffect(() => {
     void store.init();
@@ -105,18 +106,46 @@ export function App() {
   }, [doc]);
   const imageContext = useMemo<ImageContextValue>(() => ({ urls: images ?? new Map(), hints }), [images, hints]);
 
+  const checklist = useMemo(() => (doc ? buildChecklist(doc) : null), [doc]);
+  const rail = useMemo(() => (doc && checklist ? buildRail(doc, checklist) : null), [doc, checklist]);
+
   // After an edit that adds something (a block, a section), carry the cursor to it once it is on screen.
+  // Its row is closed, so open that first.
   useEffect(() => {
     const p = takePendingJump();
-    if (p) jumpTo(p.anchor, p.scroll);
-  }, [doc]);
+    if (!p) return;
+    const target = rail ? rowForAnchor(rail, p.anchor) : undefined;
+    if (target && target.row !== selection.open) {
+      dispatch({ type: 'openRow', ...target });
+      show(target.row);
+    }
+    jumpTo(p.anchor, p.scroll);
+    // Only an edit asks for a jump.
+  }, [doc]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const checklist = useMemo(() => (doc ? buildChecklist(doc) : null), [doc]);
+  // Another case study starts with nothing selected; an edit drops whatever it removed.
+  useEffect(() => {
+    dispatch({ type: 'reset' });
+    setReveal({ n: 0, row: null });
+  }, [docId]);
+  useEffect(() => {
+    if (rail) dispatch({ type: 'sync', model: rail });
+  }, [rail]);
+
+  const pickCard = (card: Card) => {
+    dispatch({ type: 'selectCard', card: card.id });
+    show(null);
+    announce(card.present ? `${card.name} selected.` : `${card.name} selected. It is not in this case study yet.`);
+  };
+  const toggleRow = (card: Card, row: Row) => {
+    dispatch({ type: 'toggleRow', card: card.id, row: row.key });
+    if (row.key !== selection.open) show(row.key);
+  };
 
   return (
     <div className="app">
       <header className="bar">
-        <strong>Case Study Builder</strong>
+        <h1 className="bar__title">Case Study Builder</h1>
         <button type="button" onClick={() => setDocsOpen(true)}>
           Case studies ({s.summaries.length})
         </button>
@@ -169,34 +198,46 @@ export function App() {
         )}
       </div>
 
-      {doc && checklist ? (
-        <>
-          <aside className="rail-col" aria-label="Checklist">
-            <ChecklistRail checklist={checklist} onJump={(a) => jumpTo(a)} onAddSection={(k) => addSectionOfKind(k as SectionKind)} />
-          </aside>
-          <section className="forms" aria-label="Edit the frame">
-            <p className="forms__tip">
-              In text fields, <kbd>{MOD}B</kbd> makes the selection bold, <kbd>{MOD}I</kbd> italic and <kbd>{MOD}K</kbd> a
-              link. The preview shows the result.
-            </p>
-            <h2 className="forms__title">The page frame</h2>
-            {images && (
-              <ImageContext.Provider value={imageContext}>
-                <FrameForms doc={doc} checklist={checklist} images={images} />
-                <SectionForms doc={doc} checklist={checklist} />
-              </ImageContext.Provider>
-            )}
-          </section>
-        </>
+      {doc && checklist && rail ? (
+        <ImageContext.Provider value={imageContext}>
+          <Rail
+            doc={doc}
+            model={rail}
+            checklist={checklist}
+            images={images ?? new Map()}
+            selection={selection}
+            onSelect={pickCard}
+            onToggle={toggleRow}
+            onClose={() => dispatch({ type: 'close' })}
+            onMoved={show}
+            onMovedSection={(card) => {
+              dispatch({ type: 'selectCard', card });
+              show(null);
+            }}
+            onOpen={(card, row, warning) => {
+              dispatch({ type: 'openRow', card: card.id, row: row.key });
+              show(row.key);
+              focusInPanel(panelId(card, row), warning.code === 'missing-alt' ? 'alt' : warning.code === 'missing-caption' ? 'caption' : null);
+            }}
+          />
+        </ImageContext.Provider>
       ) : (
-        <section className="forms forms--empty" aria-label="Edit">
+        <section className="outline outline--empty" aria-label="Outline">
           <p className="muted">{s.ready ? 'No case study is open.' : 'Opening your work…'}</p>
         </section>
       )}
 
       <main className="stage">
         {doc && images ? (
-          <Preview key={doc.id} doc={doc} images={images} width={width} />
+          <Preview
+            key={doc.id}
+            doc={doc}
+            images={images}
+            width={width}
+            highlight={selection.card}
+            open={selection.open}
+            reveal={reveal}
+          />
         ) : (
           <p className="muted">{s.ready ? 'Open or start a case study from “Case studies”.' : 'Loading…'}</p>
         )}

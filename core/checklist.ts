@@ -35,7 +35,7 @@ export type PublishWarning =
   | { code: 'unconfirmed'; count: number; message: string }
   | { code: 'missing-alt'; blockId: string; message: string }
   | { code: 'missing-caption'; blockId: string; message: string }
-  | { code: 'integrity'; message: string };
+  | { code: 'integrity'; blockId?: string; message: string };
 
 export interface Checklist {
   items: ChecklistItem[];
@@ -65,6 +65,7 @@ const FRAME_KEYS: Record<string, string[]> = {
   title: ['title'],
   subtitle: ['subtitle'],
   summary: ['summary'],
+  cover: ['cover'],
   hero: ['hero'],
   keyMetrics: [],
   footer: ['footer'],
@@ -182,10 +183,15 @@ function publishWarnings(doc: CaseStudyDoc, groups: Record<Tier, ChecklistItem[]
       warnings.push({ code: 'missing-caption', blockId: img.blockId, message: 'A figure is missing a caption.' });
     }
   }
+  if (doc.frame.cover && doc.frame.cover.alt.trim() === '' && doc.frame.cover.decorative !== true) {
+    warnings.push({ code: 'missing-alt', blockId: 'cover', message: 'The cover image is missing alt text.' });
+  }
   if (doc.frame.hero && doc.frame.hero.alt.trim() === '' && doc.frame.hero.decorative !== true) {
     warnings.push({ code: 'missing-alt', blockId: 'hero', message: 'The hero image is missing alt text.' });
   }
 
-  for (const issue of integrityIssues(doc)) warnings.push({ code: 'integrity', message: issue.message });
+  for (const { message, blockId } of integrityIssues(doc)) {
+    warnings.push(blockId === undefined ? { code: 'integrity', message } : { code: 'integrity', blockId, message });
+  }
   return warnings;
 }

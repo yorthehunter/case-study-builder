@@ -86,6 +86,14 @@ export const TALL_IMAGE_RATIO = 1.6;
 /** Wider than this (width / height) and text inside shrinks to nothing on phones. */
 export const WIDE_IMAGE_RATIO = 3;
 
+/**
+ * The optional cover is a wide band above the title, always cropped to fill it.
+ * At 1440px wide the band is close to this shape, so an image of this size or
+ * larger stays sharp.
+ */
+export const COVER_RECOMMENDED_WIDTH = 1500;
+export const COVER_RECOMMENDED_HEIGHT = 600;
+
 /** Shape of the optional hero banner crop (width / height), on desktop. */
 export const HERO_BANNER_RATIO = 2;
 /** Warn when a banner crop would show less than this share of the image. */

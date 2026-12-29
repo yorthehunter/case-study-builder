@@ -14,6 +14,8 @@ export interface IntegrityIssue {
     | 'decision-choice-mismatch'
     | 'unsafe-url';
   message: string;
+  /** Where to fix it, when one place does: a block id (quoted in the message) or "footer". */
+  blockId?: string;
 }
 
 export function integrityIssues(doc: CaseStudyDoc): IntegrityIssue[] {
@@ -48,11 +50,12 @@ export function integrityIssues(doc: CaseStudyDoc): IntegrityIssue[] {
     if (block.type === 'decision' && !block.options.some((o) => o.label === block.choice)) {
       issues.push({
         code: 'decision-choice-mismatch',
+        blockId: block.id,
         message: `Decision "${block.id}": the choice does not match any option.`,
       });
     }
     if (block.type === 'prototype' && !isSafeUrl(block.url)) {
-      issues.push({ code: 'unsafe-url', message: `Prototype "${block.id}" has an unsafe or empty URL.` });
+      issues.push({ code: 'unsafe-url', blockId: block.id, message: `Prototype "${block.id}" has an unsafe or empty URL.` });
     }
   }
   const f = doc.frame.footer;
@@ -61,7 +64,7 @@ export function integrityIssues(doc: CaseStudyDoc): IntegrityIssue[] {
     ['contact', f?.contact?.url],
   ] as const) {
     if (url !== undefined && !isSafeUrl(url)) {
-      issues.push({ code: 'unsafe-url', message: `Footer ${name} link has an unsafe or empty URL.` });
+      issues.push({ code: 'unsafe-url', blockId: 'footer', message: `Footer ${name} link has an unsafe or empty URL.` });
     }
   }
   return issues;

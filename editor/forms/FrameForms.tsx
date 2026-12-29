@@ -1,5 +1,7 @@
 import { useId } from 'react';
 import {
+  COVER_RECOMMENDED_HEIGHT,
+  COVER_RECOMMENDED_WIDTH,
   FRAME_PIECES,
   KEY_METRICS_SOFT_MAX,
   SUMMARY_MAX_WORDS,
@@ -8,32 +10,24 @@ import {
   isSafeUrl,
   setFooterLink,
   setFrameText,
-  setHero,
   setKeyMetrics,
   setMetaShipped,
   setMetaText,
+  updateCover,
   updateHero,
   wordCount,
   type CaseStudyDoc,
-  type Checklist,
   type MetaTextField,
 } from '../../core';
-import { setHeroFromFile } from '../images/actions';
+import { setCoverFromFile, setHeroFromFile } from '../images/actions';
 import { useImageContext } from '../images/context';
 import { DropTarget, PickButton } from '../images/Drop';
+import type { FrameRowType } from '../rail/model';
 import { store } from '../store/use-store';
-import { Card, Provenance } from './Card';
+import { Provenance } from './Provenance';
 import { TextField } from './TextField';
 
-interface Props {
-  doc: CaseStudyDoc;
-  checklist: Checklist;
-  /** Image path to the URL the browser loads it from. */
-  images: Map<string, string>;
-}
-
 const edit = store.edit;
-const item = (list: Checklist, key: string) => list.items.find((i) => i.id === `frame:${key}`);
 
 const META_FIELDS: { field: MetaTextField; label: string; example: string; help?: string }[] = [
   { field: 'role', label: 'Your role', example: 'Lead product designer', help: 'Your title on this project.' },
@@ -44,104 +38,213 @@ const META_FIELDS: { field: MetaTextField; label: string; example: string; help?
   { field: 'tools', label: 'Tools', example: 'Figma, FigJam' },
 ];
 
-/** The page-level pieces, in the order the reader sees them. */
-export function FrameForms({ doc, checklist, images }: Props) {
+/** The fields of one page piece. */
+export function FrameFields({ type, doc, images }: { type: FrameRowType; doc: CaseStudyDoc; images: Map<string, string> }) {
   const { frame } = doc;
-  const summaryWords = wordCount(frame.summary ?? '');
+  switch (type) {
+    case 'cover':
+      return <CoverForm doc={doc} images={images} />;
+    case 'title':
+    case 'subtitle':
+      return (
+        <>
+          <Provenance doc={doc} field={type} />
+          <TextField
+            id={`f-${type}`}
+            label={FRAME_PIECES[type].label}
+            help={FRAME_PIECES[type].prompt}
+            example={FRAME_PIECES[type].example}
+            value={frame[type] ?? ''}
+            onChange={(v) => edit((d) => setFrameText(d, type, v))}
+          />
+        </>
+      );
+    case 'meta':
+      return <MetaFields doc={doc} />;
+    case 'hero':
+      return <HeroForm doc={doc} images={images} />;
+    case 'summary': {
+      const words = wordCount(frame.summary ?? '');
+      return (
+        <>
+          <Provenance doc={doc} field="summary" />
+          <TextField
+            id="f-summary"
+            label="Summary"
+            help={FRAME_PIECES.summary.prompt}
+            example={FRAME_PIECES.summary.example}
+            rows={5}
+            value={frame.summary ?? ''}
+            onChange={(v) => edit((d) => setFrameText(d, 'summary', v))}
+            note={`${words} ${words === 1 ? 'word' : 'words'}. Aim for ${SUMMARY_MIN_WORDS} to ${SUMMARY_MAX_WORDS}.`}
+          />
+        </>
+      );
+    }
+    case 'keyMetrics':
+      return <KeyMetricsForm doc={doc} />;
+    case 'footer':
+      return (
+        <>
+          <Provenance doc={doc} field="footer" />
+          <FooterForm doc={doc} />
+        </>
+      );
+  }
+}
 
+// --------------------------------------------------------------------- meta
+
+function MetaFields({ doc }: { doc: CaseStudyDoc }) {
+  const { frame } = doc;
   return (
-    <div className="frame-forms">
-      <Card anchor="frame-title" title="Title" purpose={FRAME_PIECES.title.purpose} item={item(checklist, 'title')}>
-        <Provenance doc={doc} field="title" />
-        <TextField
-          id="f-title"
-          label="Title"
-          help={FRAME_PIECES.title.prompt}
-          example={FRAME_PIECES.title.example}
-          value={frame.title}
-          onChange={(v) => edit((d) => setFrameText(d, 'title', v))}
-        />
-      </Card>
-
-      <Card anchor="frame-subtitle" title="Subtitle" purpose={FRAME_PIECES.subtitle.purpose} item={item(checklist, 'subtitle')}>
-        <Provenance doc={doc} field="subtitle" />
-        <TextField
-          id="f-subtitle"
-          label="Subtitle"
-          help={FRAME_PIECES.subtitle.prompt}
-          example={FRAME_PIECES.subtitle.example}
-          value={frame.subtitle ?? ''}
-          onChange={(v) => edit((d) => setFrameText(d, 'subtitle', v))}
-        />
-      </Card>
-
-      <Card
-        anchor="frame-meta"
-        title="Metadata"
-        purpose="A quick fact strip under the title. Your role and the product also count toward two Required sections."
-      >
-        {META_FIELDS.map(({ field, label, example, help }) => (
-          <div key={field}>
-            <Provenance doc={doc} field={`meta.${field}`} />
-            <TextField
-              id={`f-meta-${field}`}
-              label={label}
-              help={help}
-              example={example}
-              plain
-              value={frame.meta[field] ?? ''}
-              onChange={(v) => edit((d) => setMetaText(d, field, v))}
-            />
-          </div>
-        ))}
-        <div className="field">
-          <label htmlFor="f-meta-shipped">Did it ship?</label>
-          <select
-            id="f-meta-shipped"
-            value={frame.meta.shipped === undefined ? '' : frame.meta.shipped ? 'yes' : 'no'}
-            onChange={(e) =>
-              edit((d) => setMetaShipped(d, e.target.value === '' ? undefined : e.target.value === 'yes'))
-            }
-          >
-            <option value="">Not stated (nothing shown)</option>
-            <option value="yes">Shipped to real users</option>
-            <option value="no">Not shipped</option>
-          </select>
+    <>
+      {META_FIELDS.map(({ field, label, example, help }) => (
+        <div key={field}>
+          <Provenance doc={doc} field={`meta.${field}`} />
+          <TextField
+            id={`f-meta-${field}`}
+            label={label}
+            help={help}
+            example={example}
+            plain
+            value={frame.meta[field] ?? ''}
+            onChange={(v) => edit((d) => setMetaText(d, field, v))}
+          />
         </div>
-      </Card>
+      ))}
+      <div className="field">
+        <label htmlFor="f-meta-shipped">Did it ship?</label>
+        <select
+          id="f-meta-shipped"
+          value={frame.meta.shipped === undefined ? '' : frame.meta.shipped ? 'yes' : 'no'}
+          onChange={(e) => edit((d) => setMetaShipped(d, e.target.value === '' ? undefined : e.target.value === 'yes'))}
+        >
+          <option value="">Not stated (nothing shown)</option>
+          <option value="yes">Shipped to real users</option>
+          <option value="no">Not shipped</option>
+        </select>
+      </div>
+    </>
+  );
+}
 
-      <Card anchor="frame-hero" title="Hero image" purpose={FRAME_PIECES.hero.purpose} item={item(checklist, 'hero')}>
-        <HeroForm doc={doc} images={images} />
-      </Card>
+// -------------------------------------------------------------- image pieces
 
-      <Card anchor="frame-summary" title="Summary" purpose={FRAME_PIECES.summary.purpose} item={item(checklist, 'summary')}>
-        <Provenance doc={doc} field="summary" />
-        <TextField
-          id="f-summary"
-          label="Summary"
-          help={FRAME_PIECES.summary.prompt}
-          example={FRAME_PIECES.summary.example}
-          rows={5}
-          value={frame.summary ?? ''}
-          onChange={(v) => edit((d) => setFrameText(d, 'summary', v))}
-          note={`${summaryWords} ${summaryWords === 1 ? 'word' : 'words'}. Aim for ${SUMMARY_MIN_WORDS} to ${SUMMARY_MAX_WORDS}.`}
-        />
-      </Card>
-
-      <Card
-        anchor="frame-keyMetrics"
-        title="Key metrics"
-        purpose={FRAME_PIECES.keyMetrics.purpose}
-        item={item(checklist, 'keyMetrics')}
+/** Click the picture, or use the sliders, to choose the point that stays in view when it is cropped. */
+function FocusPicker({
+  src,
+  focus,
+  active,
+  onFocus,
+}: {
+  src: string;
+  focus: { x: number; y: number };
+  /** False when the whole image shows, so there is nothing to choose. */
+  active: boolean;
+  onFocus: (focus: { x: number; y: number }) => void;
+}) {
+  return (
+    <>
+      <button
+        type="button"
+        className={`hero-pick${active ? ' is-active' : ''}`}
+        disabled={!active}
+        aria-label="Pick the point to keep in view: click the image"
+        onClick={(e) => {
+          const r = e.currentTarget.getBoundingClientRect();
+          const x = Math.round(((e.clientX - r.left) / r.width) * 100);
+          const y = Math.round(((e.clientY - r.top) / r.height) * 100);
+          onFocus({ x: clamp(x), y: clamp(y) });
+        }}
       >
-        <KeyMetricsForm doc={doc} />
-      </Card>
+        <img src={src} alt="" />
+        {active && <span className="hero-dot" style={{ left: `${focus.x}%`, top: `${focus.y}%` }} />}
+      </button>
+      <p className="muted hero-edit__note">{active ? 'Click the image to choose the point kept in view.' : 'Showing the whole image.'}</p>
+    </>
+  );
+}
 
-      <Card anchor="frame-footer" title="Footer links" purpose={FRAME_PIECES.footer.purpose} item={item(checklist, 'footer')}>
-        <Provenance doc={doc} field="footer" />
-        <FooterForm doc={doc} />
-      </Card>
-    </div>
+function FocusSliders({ focus, onFocus }: { focus: { x: number; y: number }; onFocus: (focus: { x: number; y: number }) => void }) {
+  return (
+    <fieldset className="field focus">
+      <legend>Point kept in view</legend>
+      {(['x', 'y'] as const).map((axis) => (
+        <label key={axis} className="focus__row">
+          <span>{axis === 'x' ? 'From the left' : 'From the top'}</span>
+          <input type="range" min={0} max={100} value={focus[axis]} onChange={(e) => onFocus({ ...focus, [axis]: Number(e.target.value) })} />
+          <output>{focus[axis]}%</output>
+        </label>
+      ))}
+    </fieldset>
+  );
+}
+
+// -------------------------------------------------------------------- cover
+
+function CoverForm({ doc, images }: { doc: CaseStudyDoc; images: Map<string, string> }) {
+  const cover = doc.frame.cover;
+  const notes = useImageContext().hints.get('cover') ?? [];
+  const choose = (files: File[]) => void setCoverFromFile(files);
+  if (!cover) {
+    return (
+      <DropTarget className="drop" onFiles={choose}>
+        <p className="drop__text">
+          A wide image above the title, {COVER_RECOMMENDED_WIDTH} × {COVER_RECOMMENDED_HEIGHT} px or larger. Drop one here, paste one, or
+          choose a file. It is cropped to a band, so keep anything important away from the edges.
+        </p>
+        <PickButton label="Choose an image for the cover" onFiles={choose}>
+          Choose an image
+        </PickButton>
+      </DropTarget>
+    );
+  }
+  const setFocus = (focus: { x: number; y: number }) => edit((d) => updateCover(d, { focus }));
+  return (
+    <>
+      <Provenance doc={doc} field="cover" />
+      <DropTarget className="hero-edit" onFiles={choose}>
+        <FocusPicker src={images.get(cover.src) ?? cover.src} focus={cover.focus} active onFocus={setFocus} />
+      </DropTarget>
+      <p className="imgfield__meta">
+        <span className="muted">
+          {cover.width} × {cover.height} px
+        </span>
+        <PickButton label="Replace image for the cover" onFiles={choose}>
+          Replace image
+        </PickButton>
+      </p>
+      {notes.map((n) => (
+        <p key={n} className="imgfield__hint">
+          {n}
+        </p>
+      ))}
+      <FocusSliders focus={cover.focus} onFocus={setFocus} />
+      <TextField
+        id="cover-alt"
+        label="Alt text"
+        help="What the image shows and why it matters, for people who cannot see it."
+        rows={3}
+        plain
+        value={cover.alt}
+        onChange={(v) => edit((d) => updateCover(d, { alt: v }))}
+      />
+      <label className="check">
+        <input
+          type="checkbox"
+          checked={cover.decorative === true}
+          onChange={(e) => edit((d) => updateCover(d, { decorative: e.target.checked ? true : undefined }))}
+        />
+        This image is only decoration (no alt text needed)
+      </label>
+      <TextField
+        id="cover-caption"
+        label="Caption (optional)"
+        value={cover.caption}
+        onChange={(v) => edit((d) => updateCover(d, { caption: v }))}
+      />
+    </>
   );
 }
 
@@ -155,9 +258,9 @@ function HeroForm({ doc, images }: { doc: CaseStudyDoc; images: Map<string, stri
     return (
       <DropTarget className="drop" onFiles={(files) => void setHeroFromFile(files)}>
         <p className="drop__text">
-          The opening image of the page. Drop one here, paste one while this card is selected, or choose a file. You can crop it to a banner afterwards.
+          The opening image of the page. Drop one here, paste one, or choose a file. You can crop it to a banner afterwards.
         </p>
-        <PickButton label="Choose the hero image" onFiles={(files) => void setHeroFromFile(files)}>
+        <PickButton label="Choose an image for the hero" onFiles={(files) => void setHeroFromFile(files)}>
           Choose an image
         </PickButton>
       </DropTarget>
@@ -169,30 +272,13 @@ function HeroForm({ doc, images }: { doc: CaseStudyDoc; images: Map<string, stri
     <>
       <Provenance doc={doc} field="hero" />
       <DropTarget className="hero-edit" onFiles={(files) => void setHeroFromFile(files)}>
-        <button
-          type="button"
-          className={`hero-pick${banner ? ' is-active' : ''}`}
-          disabled={!banner}
-          aria-label="Pick the point to keep in view: click the image"
-          onClick={(e) => {
-            const r = e.currentTarget.getBoundingClientRect();
-            const x = Math.round(((e.clientX - r.left) / r.width) * 100);
-            const y = Math.round(((e.clientY - r.top) / r.height) * 100);
-            edit((d) => updateHero(d, { focus: { x: clamp(x), y: clamp(y) } }));
-          }}
-        >
-          <img src={src} alt="" />
-          {banner && <span className="hero-dot" style={{ left: `${hero.focus.x}%`, top: `${hero.focus.y}%` }} />}
-        </button>
-        <p className="muted hero-edit__note">
-          {banner ? 'Click the image to choose the point kept in view.' : 'Showing the whole image.'}
-        </p>
+        <FocusPicker src={src} focus={hero.focus} active={banner} onFocus={(focus) => edit((d) => updateHero(d, { focus }))} />
       </DropTarget>
       <p className="imgfield__meta">
         <span className="muted">
           {hero.width} × {hero.height} px
         </span>
-        <PickButton label="Replace the hero image" onFiles={(files) => void setHeroFromFile(files)}>
+        <PickButton label="Replace image for the hero" onFiles={(files) => void setHeroFromFile(files)}>
           Replace image
         </PickButton>
       </p>
@@ -215,24 +301,7 @@ function HeroForm({ doc, images }: { doc: CaseStudyDoc; images: Map<string, stri
         </select>
       </div>
 
-      {banner && (
-        <fieldset className="field focus">
-          <legend>Point kept in view</legend>
-          {(['x', 'y'] as const).map((axis) => (
-            <label key={axis} className="focus__row">
-              <span>{axis === 'x' ? 'From the left' : 'From the top'}</span>
-              <input
-                type="range"
-                min={0}
-                max={100}
-                value={hero.focus[axis]}
-                onChange={(e) => edit((d) => updateHero(d, { focus: { ...d.frame.hero!.focus, [axis]: Number(e.target.value) } }))}
-              />
-              <output>{hero.focus[axis]}%</output>
-            </label>
-          ))}
-        </fieldset>
-      )}
+      {banner && <FocusSliders focus={hero.focus} onFocus={(focus) => edit((d) => updateHero(d, { focus }))} />}
 
       <TextField
         id="hero-alt"
@@ -258,9 +327,6 @@ function HeroForm({ doc, images }: { doc: CaseStudyDoc; images: Map<string, stri
         value={hero.caption}
         onChange={(v) => edit((d) => updateHero(d, { caption: v }))}
       />
-      <button type="button" className="danger" onClick={() => edit((d) => setHero(d, undefined))}>
-        Remove hero image
-      </button>
     </>
   );
 }

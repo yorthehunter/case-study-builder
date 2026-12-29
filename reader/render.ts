@@ -157,15 +157,17 @@ function renderDecision(b: BlockOf<'decision'>): string {
 </section>`;
 }
 
-function metricItem(m: BlockOf<'metric'>): string {
+function metricItem(m: BlockOf<'metric'>, debug = false): string {
   const context = [m.baseline, m.period].filter((x): x is string => !!x && x.trim() !== '');
-  return `<li class="cs-metric"><span class="cs-metric-value">${esc(smartText(m.value))}</span><span class="cs-metric-label">${esc(
+  const id = debug ? ` data-cs-block="${esc(m.id)}"` : '';
+  return `<li class="cs-metric"${id}><span class="cs-metric-value">${esc(smartText(m.value))}</span><span class="cs-metric-label">${esc(
     smartText(m.label),
   )}</span>${context.length ? `<span class="cs-metric-context">${esc(smartText(context.join(' · ')))}</span>` : ''}</li>`;
 }
 
-function renderMetrics(metrics: BlockOf<'metric'>[], wide = true): string {
-  return `<ul class="cs-metrics${wide ? ' wide' : ''}">${metrics.map(metricItem).join('')}</ul>`;
+/** `debug` tags each number with its block id. Not for the key metrics strip, which repeats blocks found further down. */
+function renderMetrics(metrics: BlockOf<'metric'>[], wide = true, debug = false): string {
+  return `<ul class="cs-metrics${wide ? ' wide' : ''}">${metrics.map((m) => metricItem(m, debug)).join('')}</ul>`;
 }
 
 function renderPrototype(b: BlockOf<'prototype'>): string {
@@ -185,7 +187,7 @@ function renderBlocks(blocks: Block[], debug = false): string {
   let metricRun: BlockOf<'metric'>[] = [];
   const flush = () => {
     if (metricRun.length) {
-      const row = renderMetrics(metricRun);
+      const row = renderMetrics(metricRun, true, debug);
       out.push(debug ? tag(row, { ...blockInfo('metric'), what: `${blockInfo('metric').what} Consecutive Metric blocks are shown together as one row.` }) : row);
     }
     metricRun = [];
@@ -198,7 +200,7 @@ function renderBlocks(blocks: Block[], debug = false): string {
     }
     flush();
     const html = renderBlock(b);
-    out.push(debug ? tag(tagCaptions(html), blockInfo(b.type)) : html);
+    out.push(debug ? tag(tagCaptions(html), { ...blockInfo(b.type), block: b.id }) : html);
   }
   flush();
   return out.join('\n');
@@ -313,6 +315,11 @@ export function renderArticle(doc: CaseStudyDoc, opts: ArticleOptions = {}): str
   const mark = (html: string, info: Parameters<typeof tag>[1]) => (debug ? tag(html, info) : html);
 
   const parts: string[] = [];
+  if (frame.cover) {
+    const focus = ` style="--fx:${pct(frame.cover.focus.x)};--fy:${pct(frame.cover.focus.y)}"`;
+    const cover = `<figure class="cs-cover"${focus}>${img(frame.cover, { eager: true })}${caption(frame.cover.caption)}</figure>`;
+    parts.push(debug ? tag(tagCaptions(cover), frameInfo('cover')) : cover);
+  }
   const h1 = `<h1>${inlineHtml(frame.title || 'Untitled case study')}</h1>`;
   const subtitle = frame.subtitle ? `<p class="cs-subtitle">${inlineHtml(frame.subtitle)}</p>` : '';
   parts.push(`<header class="cs-header">
@@ -322,7 +329,7 @@ export function renderArticle(doc: CaseStudyDoc, opts: ArticleOptions = {}): str
   if (frame.hero) {
     const banner = frame.hero.fit === 'banner';
     const focus = banner ? ` style="--fx:${pct(frame.hero.focus.x)};--fy:${pct(frame.hero.focus.y)}"` : '';
-    const hero = `<figure class="cs-figure cs-hero${banner ? ' cs-hero--banner' : ''} wide"${focus}>${img(frame.hero, { eager: true })}${caption(frame.hero.caption)}</figure>`;
+    const hero = `<figure class="cs-figure cs-hero${banner ? ' cs-hero--banner' : ''} wide"${focus}>${img(frame.hero, { eager: !frame.cover })}${caption(frame.hero.caption)}</figure>`;
     parts.push(debug ? tag(tagCaptions(hero), frameInfo('hero')) : hero);
   }
   if (frame.summary?.trim()) {

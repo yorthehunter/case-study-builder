@@ -1,5 +1,5 @@
 /**
- * Moving the writer's attention: scrolling a part of the forms into view,
+ * Moving the writer's attention: scrolling a part of the outline into view,
  * putting the cursor in a field, and telling screen readers what happened.
  */
 
@@ -22,7 +22,7 @@ export function takePendingJump() {
 const FIELDS = 'input, textarea, select';
 const BUTTONS = 'button:not([aria-disabled="true"])';
 
-/** Scroll to a part of the forms (if asked) and put the cursor in it. */
+/** Scroll to an element (if asked) and put the cursor in it. */
 export function jumpTo(anchor: string, scroll = true, triesLeft = 8) {
   const el = document.getElementById(anchor);
   if (!el) {
@@ -61,4 +61,23 @@ export function announce(message: string) {
   live.textContent = '';
   // A change of text is what gets read; clearing first makes a repeated message read again.
   setTimeout(() => (live.textContent = message), 30);
+}
+
+/**
+ * Take the writer to what a publish warning is about: the empty field it names,
+ * once its row has opened, or else the row's panel itself.
+ */
+export function focusInPanel(panel: string, field: 'alt' | 'caption' | null, triesLeft = 8) {
+  const el = document.getElementById(panel);
+  if (!el) {
+    if (triesLeft > 0) requestAnimationFrame(() => focusInPanel(panel, field, triesLeft - 1));
+    return;
+  }
+  const empty = field && Array.from(el.querySelectorAll<HTMLInputElement>(`[id$="-${field}"]`)).find((f) => !f.value);
+  (empty || el).focus();
+}
+
+/** A button that is about to disappear hands focus to the open item around it, not to the top of the page. */
+export function keepFocusInPanel(from: HTMLElement) {
+  from.closest<HTMLElement>('.orow__panel')?.focus({ preventScroll: true });
 }

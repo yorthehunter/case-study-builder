@@ -33,6 +33,7 @@ import {
   type BlockType,
   type CaseStudyDoc,
   type Frame,
+  type CoverData,
   type HeroData,
   type ImageData,
   type Section,
@@ -183,11 +184,11 @@ function withoutKeyMetrics(doc: CaseStudyDoc, removed: string[]): CaseStudyDoc {
 // ------------------------------------------------------------------- sections
 
 /**
- * Add a section of a kind the document does not have yet. It goes where the
- * reader expects it (before the first section that normally comes later), and
- * the writer can move it from there.
+ * Add a section of a kind the document does not have yet. It goes at `at` when
+ * the writer chose a place, else where the reader expects it (before the first
+ * section that normally comes later). Either way it can be moved from there.
  */
-export function addSection(doc: CaseStudyDoc, kind: SectionKind, id: string = nextId(doc, 's')): CaseStudyDoc {
+export function addSection(doc: CaseStudyDoc, kind: SectionKind, id: string = nextId(doc, 's'), at?: number): CaseStudyDoc {
   if (doc.sections.some((s) => s.kind === kind)) {
     throw new EditError(`The document already has a "${kind}" section.`);
   }
@@ -195,10 +196,10 @@ export function addSection(doc: CaseStudyDoc, kind: SectionKind, id: string = ne
     throw new EditError(`Id "${id}" is already in use.`);
   }
   const order = SECTIONS[kind].order;
-  let at = doc.sections.findIndex((s) => SECTIONS[s.kind].order > order);
-  if (at < 0) at = doc.sections.length;
+  let usual = doc.sections.findIndex((s) => SECTIONS[s.kind].order > order);
+  if (usual < 0) usual = doc.sections.length;
   const sections = doc.sections.slice();
-  sections.splice(at, 0, { id, kind, blocks: [] });
+  sections.splice(at === undefined ? usual : Math.max(0, Math.min(at, sections.length)), 0, { id, kind, blocks: [] });
   return { ...doc, sections };
 }
 
@@ -604,6 +605,18 @@ export function setMetaShipped(doc: CaseStudyDoc, shipped: boolean | undefined):
   if (doc.frame.meta.shipped === shipped) return doc;
   const { shipped: _old, ...meta } = doc.frame.meta;
   return withFrame(doc, { ...doc.frame, meta: shipped === undefined ? meta : { ...meta, shipped } });
+}
+
+export function setCover(doc: CaseStudyDoc, cover: CoverData | undefined): CaseStudyDoc {
+  if (doc.frame.cover === cover) return doc;
+  const { cover: _old, ...rest } = doc.frame;
+  return withFrame(doc, suppliedFrameField(cover ? { ...rest, cover } : rest, 'cover', cover));
+}
+
+export function updateCover(doc: CaseStudyDoc, patch: Partial<CoverData>): CaseStudyDoc {
+  const cover = doc.frame.cover;
+  if (!cover) throw new EditError('The document has no cover image to change.');
+  return setCover(doc, { ...cover, ...patch });
 }
 
 export function setHero(doc: CaseStudyDoc, hero: HeroData | undefined): CaseStudyDoc {

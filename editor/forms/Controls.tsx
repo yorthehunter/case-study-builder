@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { keepFocusInPanel } from '../focus';
 
 interface Props {
   /** What these buttons act on, for screen readers: "paragraph", "Impact section". */
@@ -23,6 +24,7 @@ interface Props {
  */
 export function Controls({ what, canUp, canDown, canRemove = true, onUp, onDown, onRemove, confirmRemove, removeWarning }: Props) {
   const [asking, setAsking] = useState(false);
+  const remove = useRef<HTMLButtonElement>(null);
   return (
     <div className="controls">
       <button type="button" aria-label={`Move ${what} up`} aria-disabled={!canUp} onClick={() => canUp && onUp()}>
@@ -33,19 +35,44 @@ export function Controls({ what, canUp, canDown, canRemove = true, onUp, onDown,
       </button>
       {asking ? (
         <>
-          <button type="button" className="danger" onClick={onRemove}>
+          {/* Keys, so these are new buttons: a reused one would not take focus. */}
+          <button
+            key="sure"
+            type="button"
+            className="danger"
+            onClick={(e) => {
+              keepFocusInPanel(e.currentTarget);
+              setAsking(false);
+              onRemove();
+            }}
+          >
             {removeWarning ?? 'Remove it'}
           </button>
-          <button type="button" onClick={() => setAsking(false)}>
+          <button
+            key="keep"
+            type="button"
+            autoFocus
+            onClick={() => {
+              setAsking(false);
+              requestAnimationFrame(() => remove.current?.focus());
+            }}
+          >
             Keep it
           </button>
         </>
       ) : (
         <button
+          ref={remove}
+          key="remove"
           type="button"
           aria-label={`Remove ${what}`}
           aria-disabled={!canRemove}
-          onClick={() => canRemove && (confirmRemove ? setAsking(true) : onRemove())}
+          onClick={(e) => {
+            if (!canRemove) return;
+            if (confirmRemove) return setAsking(true);
+            keepFocusInPanel(e.currentTarget);
+            onRemove();
+          }}
         >
           Remove
         </button>

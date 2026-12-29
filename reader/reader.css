@@ -56,6 +56,9 @@
   --step-small: 0.9375rem; /* captions and metadata: never below 14px */
   --step-label: 0.875rem;
 
+  /* The cover band: about 1500 x 600 at full size, shorter on narrow or low screens. */
+  --cover-height: min(60svh, clamp(12rem, 40vw, 37.5rem));
+
   /* Layout */
   --measure: calc(31 * var(--step-0)); /* about 66 characters */
   --wide: 60rem;
@@ -102,7 +105,7 @@
   font: 500 var(--step-label) / 1 var(--font-ui);
   letter-spacing: 0.01em;
   color: var(--text-2);
-  background: transparent;
+  background: var(--bg); /* solid, so it stays readable over a cover image */
   border: 1px solid var(--rule);
   border-radius: 999px;
   cursor: pointer;
@@ -279,8 +282,29 @@ img {
 
 /* ------------------------------------------------------------- frame */
 
+/* The one image that runs the full width of the page, above the title. It is
+ * always cropped to its band, around the point the writer chose. */
+.cs > .cs-cover {
+  width: 100%;
+  margin: 0;
+}
+.cs-cover img {
+  width: 100%;
+  height: var(--cover-height);
+  object-fit: cover;
+  object-position: var(--fx, 50%) var(--fy, 50%);
+  background: var(--surface);
+}
+.cs-cover figcaption {
+  width: min(var(--measure), 100% - 2 * var(--gutter));
+  margin-inline: auto;
+}
+
 .cs-header {
   padding-top: clamp(4.75rem, 2.5rem + 6vw, 6rem); /* clears the theme toggle on phones */
+}
+.cs-cover + .cs-header {
+  padding-top: clamp(2.5rem, 1.5rem + 3vw, 4rem); /* the toggle sits on the cover instead */
 }
 .cs-header h1 {
   font-size: var(--step-h1);
@@ -425,6 +449,10 @@ img {
     top: 1.5rem;
     margin-top: 10rem;
   }
+  /* The contents list starts below the cover, not on top of it. */
+  .cs-body:has(.cs-cover) > .cs-rail {
+    top: var(--cover-height);
+  }
 }
 
 /* ----------------------------------------------------------- content */
@@ -489,6 +517,7 @@ figcaption {
 /* Image captions are always centred, on every screen. (A quote's attribution
  * is also a figcaption; it stays beside the quote bar.) Balanced so a caption
  * that wraps does not leave one lonely word on the last line. */
+.cs-cover figcaption,
 .cs-figure figcaption,
 .cs-compare figcaption,
 .cs-gallery figcaption {
@@ -792,6 +821,7 @@ figcaption {
 
 @media print {
   :root {
+    --cover-height: 12rem;
     --bg: #fff;
     --text: #000;
     --text-2: #444;

@@ -4,6 +4,8 @@
  * ownership section, and its product field by Context & problem.
  */
 import {
+  COVER_RECOMMENDED_HEIGHT,
+  COVER_RECOMMENDED_WIDTH,
   SUBTITLE_MIN_WORDS,
   SUMMARY_MAX_WORDS,
   SUMMARY_MIN_WORDS,
@@ -14,7 +16,7 @@ import type { BlockOf, CaseStudyDoc } from './schema';
 import { verdict, type Evaluation, type Tier } from './sections';
 import { wordCount } from './text';
 
-export type FramePieceId = 'title' | 'subtitle' | 'hero' | 'summary' | 'keyMetrics' | 'footer';
+export type FramePieceId = 'cover' | 'title' | 'subtitle' | 'hero' | 'summary' | 'keyMetrics' | 'footer';
 
 export interface FramePieceDef {
   id: FramePieceId;
@@ -38,6 +40,22 @@ export function resolveKeyMetrics(doc: CaseStudyDoc) {
 }
 
 export const FRAME_PIECES: Record<FramePieceId, FramePieceDef> = {
+  cover: {
+    id: 'cover',
+    label: 'Cover image',
+    tier: 'optional',
+    order: 0,
+    purpose: 'Set the scene before the title.',
+    prompt: `A wide image above the title, ${COVER_RECOMMENDED_WIDTH} × ${COVER_RECOMMENDED_HEIGHT} or larger. Its edges are cropped, so keep what matters near the middle.`,
+    example: 'A calm illustration or a photo of the place the product is used.',
+    evaluate(doc) {
+      const cover = doc.frame.cover;
+      if (!cover) return verdict(['Add a cover image, if you have one made for it.'], false);
+      const ok = cover.src !== '' && (has(cover.alt) || cover.decorative === true);
+      return verdict(ok ? [] : ['Add alt text to the cover image, or mark it decorative.'], true);
+    },
+  },
+
   title: {
     id: 'title',
     label: 'Title',

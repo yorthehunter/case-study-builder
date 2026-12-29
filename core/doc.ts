@@ -13,7 +13,7 @@ export function allBlocks(doc: CaseStudyDoc): { section: Section; block: Block }
   return doc.sections.flatMap((section) => section.blocks.map((block) => ({ section, block })));
 }
 
-export type FrameField = 'title' | 'subtitle' | 'summary' | 'hero' | 'footer' | 'meta.role' | 'meta.product';
+export type FrameField = 'title' | 'subtitle' | 'summary' | 'cover' | 'hero' | 'footer' | 'meta.role' | 'meta.product';
 
 /** needsInput on a frame field means the author still has to supply it. */
 export function frameFieldNeedsInput(doc: CaseStudyDoc, key: string): boolean {
@@ -28,9 +28,10 @@ export function has(value: string | undefined): boolean {
   return value !== undefined && value.trim() !== '';
 }
 
-/** Every image path the document refers to: the hero and each image block. Used to tell which stored images are still in use. */
+/** Every image path the document refers to: the cover, the hero and each image block. Used to tell which stored images are still in use. */
 export function imagePaths(doc: CaseStudyDoc): Set<string> {
   const paths = new Set<string>();
+  if (doc.frame.cover) paths.add(doc.frame.cover.src);
   if (doc.frame.hero) paths.add(doc.frame.hero.src);
   for (const { block } of allBlocks(doc)) {
     if (block.type === 'figure') paths.add(block.src);

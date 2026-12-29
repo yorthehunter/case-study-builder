@@ -125,11 +125,11 @@ describe('the hero image', () => {
 });
 
 describe('which images a document uses', () => {
-  it('lists the hero and every image block', () => {
+  it('lists the cover, the hero and every image block', () => {
     const paths = imagePaths(sample());
     expect(paths.has('images/hero.svg')).toBe(true);
     expect(paths.has('images/research-journey.svg')).toBe(true);
-    expect(paths.size).toBe(8); // hero, figure, before, after, four gallery images
+    expect(paths.size).toBe(9); // cover, hero, figure, before, after, four gallery images
   });
 
   it('is empty for a blank document', () => {

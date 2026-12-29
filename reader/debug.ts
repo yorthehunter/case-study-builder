@@ -24,6 +24,8 @@ export interface DebugInfo {
   what: string;
   /** For sections: the question the reader is asking. */
   ask?: string;
+  /** For blocks: the block's id, so the editor can find the one being edited. */
+  block?: string;
 }
 
 export const LAYER_LABEL: Record<DebugLayer, string> = {
@@ -125,6 +127,7 @@ function attrs(info: DebugInfo): string {
     (info.tier ? ` data-cs-tier="${esc(info.tier)}"` : '') +
     ` data-cs-what="${esc(info.what)}"` +
     (info.ask ? ` data-cs-ask="${esc(info.ask)}"` : '') +
+    (info.block ? ` data-cs-block="${esc(info.block)}"` : '') +
     ` data-cs-tag="${esc(tag)}"`
   );
 }

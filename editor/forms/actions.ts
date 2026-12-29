@@ -1,5 +1,5 @@
 /**
- * What the buttons in the forms do: an edit, plus where the cursor goes next
+ * What the editor's add, move and remove buttons do: an edit, plus where the cursor goes next
  * and what a screen reader is told. Kept apart from the components so each
  * button is one line.
  */
@@ -47,16 +47,16 @@ export function moveBlockBy(blockId: string, dir: Direction, label: string) {
   announce(`${label} moved ${dir}. Now ${at + 1} of ${section.blocks.length}.`);
 }
 
-export function addSectionOfKind(kind: SectionKind) {
+export function addSectionOfKind(kind: SectionKind, at?: number) {
   const doc = current();
   if (!doc || doc.sections.some((s) => s.kind === kind)) return;
   jumpAfterRender(`section-${kind}`);
-  store.edit((d) => addSection(d, kind, nextId(d, 's')));
+  store.edit((d) => addSection(d, kind, nextId(d, 's'), at));
   announce(`${SECTIONS[kind].label} section added.`);
 }
 
-export function removeSectionOf(sectionId: string, label: string) {
-  jumpAfterRender('forms-sections-title');
+export function removeSectionOf(sectionId: string, label: string, focusAfter: string) {
+  jumpAfterRender(focusAfter, { scroll: false });
   store.edit((d) => removeSection(d, sectionId));
   announce(`${label} section removed.`);
 }

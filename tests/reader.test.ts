@@ -31,9 +31,10 @@ describe('reader: structure and accessibility', () => {
   it('gives every image alt text and intrinsic size', () => {
     const out = html();
     const imgs = [...out.matchAll(/<img [^>]*>/g)].map((m) => m[0]);
-    expect(imgs.length).toBe(8);
+    expect(imgs.length).toBe(9);
     for (const tag of imgs) {
-      expect(tag).toMatch(/ alt="[^"]+"/);
+      // The sample's cover is marked decorative, so its alt text is rightly empty.
+      expect(tag).toMatch(tag.includes('images/cover.svg') ? / alt=""/ : / alt="[^"]+"/);
       expect(tag).toMatch(/ width="\d+"/);
       expect(tag).toMatch(/ height="\d+"/);
     }
@@ -57,7 +58,7 @@ describe('reader: structure and accessibility', () => {
     expect(html()).toContain('<button class="cs-theme" type="button" aria-pressed="false" hidden>Dark mode</button>');
   });
 
-  it('loads the hero eagerly and everything else lazily', () => {
+  it('loads one image eagerly and everything else lazily', () => {
     const out = html();
     expect(count(out, /fetchpriority="high"/g)).toBe(1);
     expect(count(out, /loading="lazy"/g)).toBe(count(out, /<img /g) - 1);
@@ -222,7 +223,7 @@ describe('reader: hero crop', () => {
   it('shows the whole hero by default', () => {
     const out = renderArticle(sample());
     expect(out).not.toContain('cs-hero--banner');
-    expect(out).not.toContain('--fx');
+    expect(out.match(/<figure class="cs-figure cs-hero[^>]*>/)![0]).not.toContain('--fx');
   });
 
   it('marks a banner hero and passes the focal point to CSS', () => {
@@ -236,11 +237,12 @@ describe('reader: hero crop', () => {
     expect(out).toContain('--fx:100%;--fy:0%');
   });
 
-  it('crops only the hero, only on request, to 2:1 (3:2 on phones)', () => {
+  it('crops only the cover and, on request, the hero (2:1, 3:2 on phones)', () => {
     const css = readFileSync(join(root, 'reader/reader.css'), 'utf8');
     const rule = css.slice(css.indexOf('.cs-hero--banner img {'));
     expect(rule.slice(0, rule.indexOf('}'))).toMatch(/aspect-ratio:\s*2 \/ 1[\s\S]*object-fit:\s*cover[\s\S]*object-position:\s*var\(--fx/);
     expect(css).toMatch(/@media \(max-width: 40rem\)[\s\S]*\.cs-hero--banner img \{\s*aspect-ratio: 3 \/ 2;/);
-    expect(css.match(/object-fit:\s*cover/g)).toHaveLength(1);
+    expect(css.match(/object-fit:\s*cover/g)).toHaveLength(2); // the cover band and the banner hero
+    expect(css).toMatch(/\.cs-cover img \{[^}]*object-fit:\s*cover/);
   });
 });

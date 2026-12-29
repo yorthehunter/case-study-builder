@@ -30,6 +30,74 @@
           "description": "One line: what the product is or what the project was.",
           "type": "string"
         },
+        "cover": {
+          "description": "A wide mood or context image above the title. Cropped to a band, so nothing important near the edges. Not the place for final screens: use hero.",
+          "type": "object",
+          "properties": {
+            "src": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Path or URL of the image."
+            },
+            "alt": {
+              "type": "string",
+              "description": "Describes the image for people who cannot see it: what it shows and why it matters. Empty only when decorative is true."
+            },
+            "width": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991,
+              "description": "Intrinsic width in pixels. Prevents layout shift."
+            },
+            "height": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991,
+              "description": "Intrinsic height in pixels. Prevents layout shift."
+            },
+            "decorative": {
+              "description": "True only if the image adds no information.",
+              "type": "boolean"
+            },
+            "caption": {
+              "default": "",
+              "description": "Tells the reader what to look at. Every image needs one.",
+              "type": "string"
+            },
+            "focus": {
+              "default": {
+                "x": 50,
+                "y": 50
+              },
+              "description": "The point to keep in view. The band crops the edges, more on narrow screens.",
+              "type": "object",
+              "properties": {
+                "x": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 100,
+                  "description": "Percent from the left edge, 0 to 100."
+                },
+                "y": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 100,
+                  "description": "Percent from the top edge, 0 to 100."
+                }
+              },
+              "required": [
+                "x",
+                "y"
+              ]
+            }
+          },
+          "required": [
+            "src",
+            "alt",
+            "width",
+            "height"
+          ]
+        },
         "hero": {
           "description": "A final-design \"spoiler\". Alt text required.",
           "type": "object",

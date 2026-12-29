@@ -81,7 +81,23 @@ export const ImageShape = z.object({
 });
 export type ImageData = z.output<typeof ImageShape>;
 
-/** The hero is the one image that may be cropped, to a banner, around a focal point. */
+/** The point to keep in view when an image is cropped, as percentages from the left and top. */
+const focusPoint = (description: string) =>
+  z
+    .object({
+      x: z.number().min(0).max(100).describe('Percent from the left edge, 0 to 100.'),
+      y: z.number().min(0).max(100).describe('Percent from the top edge, 0 to 100.'),
+    })
+    .default({ x: 50, y: 50 })
+    .describe(description);
+
+/** The cover is a wide band above the title. It is always cropped to fill the band, around a focal point. */
+export const CoverShape = ImageShape.extend({
+  focus: focusPoint('The point to keep in view. The band crops the edges, more on narrow screens.'),
+});
+export type CoverData = z.output<typeof CoverShape>;
+
+/** The hero may also be cropped, to a banner, around a focal point. Every other image shows whole. */
 export const HERO_FITS = ['fit', 'banner'] as const;
 export const HeroShape = ImageShape.extend({
   fit: z
@@ -90,13 +106,7 @@ export const HeroShape = ImageShape.extend({
     .describe(
       '"fit" (default) shows the whole image. "banner" crops it to a wide banner so the opening screen stays short; use only when the middle or a chosen area of the image carries the message.',
     ),
-  focus: z
-    .object({
-      x: z.number().min(0).max(100).describe('Percent from the left edge, 0 to 100.'),
-      y: z.number().min(0).max(100).describe('Percent from the top edge, 0 to 100.'),
-    })
-    .default({ x: 50, y: 50 })
-    .describe('The point to keep in view when fit is "banner". Ignored for "fit".'),
+  focus: focusPoint('The point to keep in view when fit is "banner". Ignored for "fit".'),
 });
 export type HeroData = z.output<typeof HeroShape>;
 
@@ -250,6 +260,9 @@ export const Frame = z.object({
     .default('')
     .describe('Says what was done and why it mattered: impact + scope + product.'),
   subtitle: z.string().optional().describe('One line: what the product is or what the project was.'),
+  cover: CoverShape.optional().describe(
+    'A wide mood or context image above the title. Cropped to a band, so nothing important near the edges. Not the place for final screens: use hero.',
+  ),
   hero: HeroShape.optional().describe('A final-design "spoiler". Alt text required.'),
   meta: Meta.default({}),
   summary: z

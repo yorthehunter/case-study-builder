@@ -1,12 +1,12 @@
 /**
  * Pasting an image: where it goes depends on where the cursor is. In an image's
- * own fields it replaces that image; in the hero card it sets the hero; in a
+ * own fields it replaces that image; in the cover or hero it sets that; in a
  * section it becomes a figure at the end. Anywhere else there is no right
  * answer, so the writer is told how to choose one.
  */
 import type { ImageSlot } from '../../core';
 import { store } from '../store/use-store';
-import { addFigures, replaceImage, setHeroFromFile } from './actions';
+import { addFigures, replaceImage, setCoverFromFile, setHeroFromFile } from './actions';
 import { filesOf } from './Drop';
 import { imageNotice } from './notice';
 
@@ -33,19 +33,23 @@ export function handlePaste(e: ClipboardEvent) {
     void replaceImage(image.dataset.imageBlock, slot, files);
     return;
   }
-  if (from?.closest('#frame-hero')) {
+  if (from?.closest('[data-paste="hero"]')) {
     void setHeroFromFile(files);
     return;
   }
-  const card = from?.closest<HTMLElement>('section.card[id^="section-"]');
-  const section = store.getState().current?.sections.find((s) => `section-${s.kind}` === card?.id);
+  if (from?.closest('[data-paste="cover"]')) {
+    void setCoverFromFile(files);
+    return;
+  }
+  const card = from?.closest<HTMLElement>('[data-paste-section]');
+  const section = store.getState().current?.sections.find((s) => s.id === card?.dataset.pasteSection);
   if (section) {
     void addFigures(section.id, files);
     return;
   }
   imageNotice.set({
     kind: 'error',
-    lines: ['Click inside the section (or the hero image card) the picture belongs to, then paste again.'],
+    lines: ['Click inside the section, or the cover or hero image, the picture belongs to, then paste again.'],
   });
 }
 

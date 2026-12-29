@@ -29,8 +29,9 @@ This brief is generated from the same rules and thresholds the product uses. Mos
 - **A before and after that arrives as one combined image** cannot be a before / after block (that needs two images). Use a `figure` and add a `needsInput` note asking for two separate images.
 - **You may use the hero image again** in the Solution section when the author gave no other image of the final design. Prefer a different image when there is one.
 - **Set `width` and `height` to the file's real pixel size**, so the page does not jump while loading. Read them from the file; do not guess.
-- **Every image needs alt text** (what it shows and why it matters) and a **caption** (what to look at). Set `"decorative": true` with empty alt text only for an image that adds no information.
-- **Images are never cropped or stretched.** They show whole, at their own shape, and no taller than the screen. So fix a bad fit by choosing or asking for a better image, not by describing a crop.
+- **Every image needs alt text** (what it shows and why it matters) and a **caption** (what to look at; the cover's caption is optional). Set `"decorative": true` with empty alt text only for an image that adds no information.
+- **Images are never stretched, and only the cover (and a banner hero) is cropped.** Every other image shows whole, at its own shape, and no taller than the screen. So fix a bad fit by choosing or asking for a better image, not by describing a crop.
+- **Cover:** optional, a wide band above the title. Use it only for an image the author meant as a cover (a photo or illustration), never for a screenshot that carries information, because the edges are cut off. 1500 × 600 or larger; set `focus` to the point that must stay in view. Do not reuse the hero image as the cover.
 - **Size and shape:** at least 1000px wide for a figure or hero (600px for gallery and before/after images); not taller than 1:1.6 and not wider than 3:1. Vector (SVG) images are exempt from the width rule. If an image breaks these, still use it, then add a short `paragraph` with `"status": "needsInput"` right after it naming the file and the problem. A `needsInput` block is a note to the author and is never shown on the published page.
 - **Hero:** shows the whole image by default (`"fit": "fit"`). Only choose `"fit": "banner"` (a 2:1 crop on desktop) if the author asked for it or the image is clearly wide and its key content sits in the middle band; then set `focus` (x and y, 0 to 100) to the point that must stay in view.
 - **Gallery** is 3 to 8 related screens in reading order. **Before / after** is exactly two images with labels.
@@ -46,7 +47,7 @@ This brief is generated from the same rules and thresholds the product uses. Mos
 - **Copy numbers exactly as the author gave them**, including words like "about". Do not calculate new ones (no percentage changes, totals, or averages) unless the notes state them. Put both the before and after numbers in the text instead.
 - **A metric's `value` is the big number only:** 10 characters or fewer, like "−23%" or "40 s" ("about 290" is fine). Put what was measured in `label`, the comparison in `baseline`, and the time frame in `period`.
 - **How to mark a gap (`needsInput`):** the block keeps its required fields but leaves facts empty (an empty `value`, `text`, or `speaker`). For a paragraph, `text` is a short note to the author that starts with "Needs your input:" and says what to add. A section that is only `needsInput` notes keeps an empty `headline`; do not make one up.
-- **Mark the top of the page too.** For each frame field you write (`title`, `subtitle`, `summary`, `hero`, and `meta.*` such as `meta.role`), add an entry to `frame.provenance` with `"origin": "ai"` and `"status": "draft"`, or `"needsInput"` for a field you had to leave out.
+- **Mark the top of the page too.** For each frame field you write (`title`, `subtitle`, `summary`, `cover`, `hero`, and `meta.*` such as `meta.role`), add an entry to `frame.provenance` with `"origin": "ai"` and `"status": "draft"`, or `"needsInput"` for a field you had to leave out.
 - **Be consistent with the author's words.** If the notes call the same people "patients" and "customers", pick the one the notes use most and keep it for the whole document.
 - **Mark your own work.** Everything you write gets `"origin": "ai"` and `"status": "draft"`, so the author sees it as unconfirmed. Do not mark anything `confirmed`.
 - **Keep what the author wrote.** In an existing document, do not change blocks with `"origin": "human"`. Add or improve around them.
@@ -150,6 +151,13 @@ Use each `kind` at most once.
 **Example:** Full research synthesis, edge-case flows.
 
 ## 6. Top-of-page pieces
+
+### Cover image (Optional)
+Set the scene before the title.
+
+**What to write:** A wide image above the title, 1500 × 600 or larger. Its edges are cropped, so keep what matters near the middle.
+
+**Example:** A calm illustration or a photo of the place the product is used.
 
 ### Title (Required)
 Tell the reader what was done and why it mattered.
