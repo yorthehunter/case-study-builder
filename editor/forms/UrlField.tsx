@@ -10,6 +10,8 @@ interface Props {
   onCommit: (url: string) => void;
   help?: ReactNode;
   example?: string;
+  /** The line under the field while the address is fine. */
+  note?: string;
 }
 
 /**
@@ -18,7 +20,7 @@ interface Props {
  * letter by letter, and a prototype shown inline would try to load each one.
  * A bare "example.com" gets https:// in front, as links in text do.
  */
-export function UrlField({ id, label, value, onCommit, help, example }: Props) {
+export function UrlField({ id, label, value, onCommit, help, example, note = 'The preview updates when you leave this field.' }: Props) {
   const [draft, setDraft] = useState(value);
   const editing = useRef(false);
 
@@ -65,7 +67,7 @@ export function UrlField({ id, label, value, onCommit, help, example }: Props) {
         }}
       />
       <p className="field__note" id={`${id}-note`}>
-        {unsafe ? 'Use an address starting with https:// or http://.' : 'The preview updates when you leave this field.'}
+        {unsafe ? 'Use an address starting with https:// or http://.' : note}
       </p>
     </div>
   );

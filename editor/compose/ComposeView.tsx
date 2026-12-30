@@ -4,17 +4,19 @@
  *
  * The case study in the store stays the truth. Typing writes onto it
  * (shape.ts); a change from anywhere else, such as the side panel, rebuilds the
- * page from it. Things are added from the "/" menu, the + beside a line, and
- * by pasting.
+ * page from it. Things are added from the "/" menu, the + beside a line, the
+ * slots at the top and end, and by pasting. What the page does not show as text
+ * is set in an item's popover (ItemPanel.tsx).
  */
 import { Editor } from '@tiptap/react';
-import type { Node as PMNode } from '@tiptap/pm/model';
+import { TextSelection } from '@tiptap/pm/state';
 import { useEffect, useRef, useState } from 'react';
-import { allBlocks, BLOCKS, blockIsEmpty, SECTIONS, type Block, type CaseStudyDoc } from '../../core';
-import { renderArticle, renderBlocks, renderPage } from '../../reader/render';
-import { announce, jumpAfterRender } from '../focus';
+import { allBlocks, BLOCKS, confirmFrameField, GALLERY_MAX_ITEMS, SECTIONS, type CaseStudyDoc, type ImageData } from '../../core';
+import { renderArticle, renderPage } from '../../reader/render';
+import { announce } from '../focus';
+import { asImage, takeIn } from '../images/actions';
 import { imageLibrary } from '../images/browser';
-import { ACCEPT_ATTRIBUTE } from '../images/intake';
+import { ACCEPT_ATTRIBUTE, countProblem, imageCount } from '../images/intake';
 import { imageNotice } from '../images/notice';
 import { readerCssForPreview } from '../preview/assets';
 import { handlePreviewLinks } from '../preview/links';
@@ -22,18 +24,23 @@ import type { Reveal } from '../preview/Preview';
 import type { CardId } from '../rail/model';
 import { FormatBar } from '../rich/RichTextField';
 import { AddMenu } from './AddMenu';
+import { furniture, type Action, type Generated } from './furniture';
 import { insertBlocks, lineOf, makeBlocks, menuItems, PAGE_ADD, type ImageKind, type MenuItem } from './insert';
+import { ItemPanel } from './ItemPanel';
 import { pasteLines, wholeBlocks } from './keys';
 import pageCss from './page.css?raw';
 import { takePictures } from './pictures';
 import { composeExtensions } from './schema';
-import { fromCompose, toCompose, type ComposeNode, type PartName } from './shape';
+import { fromCompose, toCompose, type ComposeNode } from './shape';
 import { applyItem, chooseSlash, slashItems, slashState } from './slash';
+import { addGalleryItems, blockOf, captionOf, childAt, insertFooterLink, insertFramePicture, itemAt, itemButton, itemName, setNodeAttrs, topLevel } from './structure';
 
 interface Props {
   doc: CaseStudyDoc;
   /** Image path in the document to the URL the browser can load it from. */
   images: Map<string, string>;
+  /** Picture quality and metric length notes, by the key the hints use. */
+  hints: Map<string, string[]>;
   /** Write an edit made on the page into the store. */
   onChange: (change: (doc: CaseStudyDoc) => CaseStudyDoc) => void;
   /** The rail card picked, and the request to scroll to it. */
@@ -41,13 +48,7 @@ interface Props {
   reveal?: Reveal;
 }
 
-const PART_SELECTOR: Record<PartName, string> = {
-  cover: 'figure.cs-cover',
-  hero: 'figure.cs-hero',
-  keyMetrics: 'section.cs-keymetrics',
-  toc: 'details.cs-toc-inline',
-  footer: 'footer.cs-footer',
-};
+const GENERATED: Record<Generated, string> = { keyMetrics: 'section.cs-keymetrics', toc: 'details.cs-toc-inline' };
 
 function parse(page: Document, html: string): DocumentFragment {
   const template = page.createElement('template');
@@ -55,35 +56,7 @@ function parse(page: Document, html: string): DocumentFragment {
   return page.importNode(template.content, true);
 }
 
-/** The reader's element for a locked node, or a note where the reader would show nothing. */
-function lockedElement(page: Document, article: DocumentFragment, resolve: (src: string) => string, node: PMNode): HTMLElement {
-  let element: Element | null = null;
-  let label = 'This piece';
-  let note = 'not on the published page yet.';
-  if (node.type.name === 'block') {
-    const blocks = node.attrs.blocks as Block[];
-    label = BLOCKS[blocks[0]!.type].label;
-    // A block with nothing in it yet would draw as a few stray lines.
-    const filled = blocks.filter((b) => b.type === 'break' || !blockIsEmpty(b));
-    if (!filled.length) note = 'nothing in it yet. Fill it in from the side panel.';
-    const html = renderBlocks(filled).replace(/(<img\b[^>]*?\ssrc=")([^"]*)(")/g, (_m, pre: string, src: string, post: string) => `${pre}${resolve(src)}${post}`);
-    element = parse(page, html).firstElementChild;
-  } else {
-    const name = node.attrs.name as PartName;
-    label = name;
-    element = (article.querySelector(PART_SELECTOR[name])?.cloneNode(true) ?? null) as Element | null;
-  }
-  if (!element) {
-    element = page.createElement('div');
-    element.className = 'compose-off';
-    element.textContent = `${label}: ${note}`;
-  }
-  element.setAttribute('data-locked', node.type.name);
-  element.setAttribute('title', 'Not typed on the page yet. Use the side panel.');
-  return element as HTMLElement;
-}
-
-/** The whole page as the reader draws it, for the pieces that are shown as they are. */
+/** The whole page as the reader draws it, for what the page works out for itself. */
 function readerArticle(page: Document, doc: CaseStudyDoc, images: Map<string, string>): DocumentFragment {
   return parse(page, renderArticle(doc, { resolveSrc: (src) => images.get(src) ?? src }));
 }
@@ -162,6 +135,12 @@ function lineAt(editor: Editor, target: Element): number | null {
   return found;
 }
 
+/** A field that saves when it is left gets to save before its popover goes. */
+function leavePanel(): void {
+  const focused = document.activeElement as HTMLElement | null;
+  if (focused?.closest('.itempanel')) focused.blur();
+}
+
 /** Where the + sits beside a line. A label is part of its headline. */
 function spotFor(editor: Editor, line: number): Spot | null {
   let at = line;
@@ -185,6 +164,16 @@ function menuStyle(rect: DOMRect, height: number) {
     : { left, bottom: Math.round(height - rect.top + 6), maxHeight: Math.min(380, above) };
 }
 
+/** Fill the places for what the page works out: the key metrics strip and "On this page". */
+function fillGenerated(article: HTMLElement, drawn: DocumentFragment) {
+  article.querySelectorAll<HTMLElement>('[data-generated]').forEach((place) => {
+    const made = drawn.querySelector(GENERATED[place.dataset.generated as Generated]);
+    place.hidden = !made;
+    const html = made?.innerHTML ?? '';
+    if (place.innerHTML !== html) place.innerHTML = html;
+  });
+}
+
 const formattable = (editor: Editor) => editor.state.selection.$from.parent.type.allowsMarkType(editor.schema.marks.bold!);
 
 interface Bar {
@@ -199,7 +188,49 @@ interface Spot {
   rect: DOMRect;
 }
 
-export function ComposeView({ doc, images, onChange, highlight = null, reveal }: Props) {
+/** An item and where it is on screen. */
+interface Item {
+  pos: number;
+  rect: DOMRect;
+}
+
+/** Files being chosen: the place they are for, which moves with any typing meanwhile, and what to do with them. */
+interface Picking {
+  editor: Editor;
+  pos: number;
+  use: (files: File[], pos: number) => void;
+}
+
+/** Lines of text get their button past the column; pieces with a shape of their own, inside their corner. */
+const TEXT_ITEMS = new Set(['paragraph', 'list', 'quote', 'header', 'summary', 'meta']);
+
+/** The item under an element of the page, or null. */
+function itemUnder(editor: Editor, target: Element): number | null {
+  if (target.closest('[data-generated], .compose-slot, .compose-tile') || !editor.view.dom.contains(target) || target === editor.view.dom) return null;
+  return itemAt(editor.state.doc, editor.view.posAtDOM(target, 0));
+}
+
+function rectOf(editor: Editor, pos: number): DOMRect | null {
+  const element = editor.view.nodeDOM(pos);
+  if (!element || element.nodeType !== 1) return null;
+  const rect = (element as HTMLElement).getBoundingClientRect();
+  const height = editor.view.dom.ownerDocument.defaultView!.innerHeight;
+  return !rect.height || rect.bottom < 0 || rect.top > height ? null : rect;
+}
+
+/** Beside the item's button, on whichever side of it there is more room. */
+function panelStyle(rect: DOMRect | null, width: number, height: number) {
+  const panel = 320;
+  if (!rect) return { left: Math.max(8, width - panel - 16), top: 56, maxHeight: height - 72 };
+  const left = Math.round(Math.max(8, Math.min(rect.right - panel, width - panel - 8)));
+  const below = height - Math.max(rect.top, 0) - 56;
+  const above = Math.min(rect.top, height) - 12;
+  return below >= 360 || below >= above
+    ? { left, top: Math.round(Math.max(56, rect.top + 44)), maxHeight: Math.max(200, height - Math.max(56, rect.top + 44) - 8) }
+    : { left, bottom: Math.round(height - rect.top + 6), maxHeight: above };
+}
+
+export function ComposeView({ doc, images, hints, onChange, highlight = null, reveal }: Props) {
   const frame = useRef<HTMLIFrameElement>(null);
   const barWrap = useRef<HTMLDivElement>(null);
   const [page, setPage] = useState<Document | null>(null);
@@ -215,8 +246,11 @@ export function ComposeView({ doc, images, onChange, highlight = null, reveal }:
   /** The "/" list, drawn from the editor's state. */
   const [menu, setMenu] = useState<{ items: MenuItem[]; index: number; rect: DOMRect } | null>(null);
   const picker = useRef<HTMLInputElement>(null);
-  /** What the files being chosen are for. The line moves with any typing meanwhile. */
-  const picking = useRef<{ editor: Editor; kind: ImageKind; line: number } | null>(null);
+  const picking = useRef<Picking | null>(null);
+  /** Where an item's button is shown, and the item whose popover is open. */
+  const [button, setButton] = useState<Item | null>(null);
+  const [panel, setPanel] = useState<number | null>(null);
+  const settings = useRef(() => {});
 
   const latest = useRef({ doc, images, onChange, linking });
   latest.current = { doc, images, onChange, linking };
@@ -239,33 +273,103 @@ export function ComposeView({ doc, images, onChange, highlight = null, reveal }:
 
   const resolve = (src: string) => latest.current.images.get(src) ?? imageLibrary.getState().urls.get(src) ?? src;
 
-  /** Ask for files for a picture block at a line. Must be called while handling the click or key. */
   /** Now, not a frame later as the editor's own focus command does. */
   const focusPage = (editor: Editor) => {
     frame.current?.contentWindow?.focus();
     editor.view.focus();
   };
 
-  const pick = (editor: Editor, kind: ImageKind, line: number) => {
-    picking.current = { editor, kind, line };
-    picker.current?.click();
+  /** Ask for files. Must be called while handling the click or key. */
+  const pick = (editor: Editor, pos: number, multiple: boolean, use: Picking['use']) => {
+    picking.current = { editor, pos, use };
+    picker.current!.multiple = multiple;
+    picker.current!.click();
   };
 
-  const addPictures = async (editor: Editor, kind: ImageKind, line: number, files: File[]) => {
-    const target = { editor, kind, line };
+  /**
+   * Take in files and put them on the page. The place they are for moves with any typing while they
+   * are read; `put` gets where it is by then.
+   */
+  const takeFor = async <T,>(editor: Editor, pos: number, take: () => Promise<T | null>, put: (taken: T, pos: number) => void) => {
+    const target: Picking = { editor, pos, use: () => {} };
     picking.current = target;
-    const starts = await takePictures(kind, files);
-    if (!starts) return;
+    const taken = await take();
+    if (!taken) return;
     if (editor.isDestroyed) {
       imageNotice.set({ kind: 'error', lines: ['The page changed while the pictures were being read, so they were not added. Add them again.'] });
       return;
     }
-    const at = lineOf(editor.state.doc, target.line + 1) ?? lineOf(editor.state.doc, editor.state.selection.from);
-    if (at === null) return;
     // The menu or the file window may have had focus, and a page without it keeps the browser's
     // cursor on the old line. Taking it back first lets the change move that cursor too.
     focusPage(editor);
-    editor.view.dispatch(insertBlocks(editor.state, at, makeBlocks(editor.state.doc, starts)));
+    put(taken, target.pos);
+  };
+
+  const addPictures = (editor: Editor, kind: ImageKind, line: number, files: File[]) =>
+    takeFor(
+      editor,
+      line,
+      () => takePictures(kind, files),
+      (starts, pos) => {
+        const at = lineOf(editor.state.doc, pos + 1) ?? lineOf(editor.state.doc, editor.state.selection.from);
+        if (at !== null) editor.view.dispatch(insertBlocks(editor.state, at, makeBlocks(editor.state.doc, starts)));
+      },
+    );
+
+  const pickFor = (editor: Editor, kind: ImageKind, line: number) =>
+    pick(editor, line, true, (files, pos) => void addPictures(editor, kind, pos, files));
+
+  /** One picture, stored. */
+  const takeOne = (files: File[], name: string) => async (): Promise<ImageData | null> => {
+    const [image] = await takeIn(files.slice(0, 1), name);
+    return image ? asImage(image) : null;
+  };
+
+  const replacePicture = (editor: Editor, picture: number) =>
+    pick(editor, picture, false, (files, pos) =>
+      void takeFor(editor, pos, takeOne(files, 'figure'), ({ src, width, height }, at) => {
+        if (editor.state.doc.nodeAt(at)?.type.name !== 'picture') return;
+        setNodeAttrs(at, { src, width, height })(editor.state, editor.view.dispatch);
+        announce('Image replaced. Check that the alt text and caption still fit.');
+      }),
+    );
+
+  /** What a slot or the gallery's tile does. `target` is the button that was pressed. */
+  const act = (editor: Editor, action: Action, target: Element) => {
+    if (action === 'add-next' || action === 'add-contact') {
+      focusPage(editor);
+      insertFooterLink(action === 'add-next' ? 'next' : 'contact')(editor.state, editor.view.dispatch);
+      return;
+    }
+    if (action === 'add-image') {
+      const list = target.closest('ul')!;
+      const item = itemAt(editor.state.doc, editor.view.posAtDOM(list, 0));
+      if (item === null) return;
+      const gallery = blockOf(editor.state.doc, item);
+      pick(editor, gallery, true, (files, pos) => {
+        const room = GALLERY_MAX_ITEMS - (editor.state.doc.nodeAt(pos)?.childCount ?? GALLERY_MAX_ITEMS);
+        const problem = countProblem('galleryMore', files.length, room);
+        if (problem) return imageNotice.set({ kind: 'error', lines: [problem] });
+        void takeFor(
+          editor,
+          pos,
+          async () => {
+            const added = await takeIn(files, 'screen');
+            return added.length ? added.map(asImage) : null;
+          },
+          (taken, at) => {
+            if (addGalleryItems(at, taken)(editor.state, editor.view.dispatch)) announce(`${imageCount(taken.length)} added to the gallery.`);
+          },
+        );
+      });
+      return;
+    }
+    const kind = action === 'add-cover' ? 'cover' : 'hero';
+    pick(editor, 0, false, (files) =>
+      void takeFor(editor, 0, takeOne(files, kind), (image) => {
+        if (insertFramePicture(kind, image)(editor.state, editor.view.dispatch)) announce(`${kind === 'cover' ? 'Cover' : 'Hero'} image added. Add its alt text from the button on the picture.`);
+      }),
+    );
   };
 
   useEffect(() => {
@@ -283,16 +387,13 @@ export function ComposeView({ doc, images, onChange, highlight = null, reveal }:
     const rail = drawn.querySelector('.cs-rail');
     body.replaceChildren(...(rail ? [rail.cloneNode(true)] : []), article);
 
-    /** After something is added from the page: say so, and open what has to be filled in beside it. */
+    /** After something is added from the page: say so. */
     const report = (before: CaseStudyDoc, after: CaseStudyDoc) => {
       for (const s of after.sections) if (!before.sections.some((b) => b.id === s.id)) announce(`${SECTIONS[s.kind].label} section added.`);
       const had = new Set(allBlocks(before).map((x) => x.block.id));
       const block = allBlocks(after).find((x) => !had.has(x.block.id))?.block;
       if (!block || block.type === 'paragraph' || block.type === 'list' || block.type === 'quote') return;
       announce(`${BLOCKS[block.type].label} added.`);
-      if (block.type === 'break') return;
-      const field = block.type === 'figure' ? 'alt' : block.type === 'compare' ? 'before-alt' : block.type === 'gallery' ? '0-alt' : null;
-      jumpAfterRender(field ? `b-${block.id}-${field}` : `block-${block.id}`, { reveal: false });
     };
 
     const built = new Editor({
@@ -300,9 +401,11 @@ export function ComposeView({ doc, images, onChange, highlight = null, reveal }:
       injectCSS: false,
       extensions: [
         ...composeExtensions({
-          element: (node) => lockedElement(page, drawn, resolve, node),
+          resolve,
+          plugins: () => [furniture()],
           onLink: () => openLink.current(),
-          onPick: (kind, line) => pick(built, kind, line),
+          onSettings: () => settings.current(),
+          onPick: (kind, line) => pickFor(built, kind, line),
         }),
       ],
       content: toCompose(from),
@@ -313,6 +416,21 @@ export function ComposeView({ doc, images, onChange, highlight = null, reveal }:
         scrollMargin: { top: 120, bottom: 200, left: 0, right: 0 },
         transformPastedHTML: unwrapLines,
         transformPasted: (slice, view) => (view.state.selection.$from.parent.type.name === 'paragraph' ? wholeBlocks(slice) : slice),
+        handleDOMEvents: {
+          // A click on a picture puts the cursor in its caption and opens its settings.
+          mousedown: (view, event) => {
+            const target = event.target as Element;
+            if (event.button !== 0 || !target.matches('img[data-picture]')) return false;
+            const item = itemAt(view.state.doc, view.posAtDOM(target, 0));
+            const picture = item === null ? null : childAt(view.state.doc, item, 'picture');
+            const caption = picture === null ? null : captionOf(view.state.doc, picture);
+            if (item === null || caption === null) return false;
+            event.preventDefault();
+            view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, caption)));
+            setPanel(item);
+            return true;
+          },
+        },
         handlePaste: (view, event) => {
           const text = event.clipboardData?.getData('text/plain') ?? '';
           const files = Array.from(event.clipboardData?.files ?? []).filter((f) => f.type.startsWith('image/'));
@@ -332,7 +450,8 @@ export function ComposeView({ doc, images, onChange, highlight = null, reveal }:
       },
       onTransaction: ({ transaction }) => {
         const waiting = picking.current;
-        if (waiting && waiting.editor === built) waiting.line = transaction.mapping.map(waiting.line);
+        if (waiting && waiting.editor === built) waiting.pos = transaction.mapping.map(waiting.pos);
+        if (transaction.docChanged) setPanel((pos) => (pos === null ? null : transaction.mapping.map(pos)));
       },
       onUpdate: ({ editor, transaction }) => {
         const written = editor.getJSON() as ComposeNode;
@@ -341,9 +460,11 @@ export function ComposeView({ doc, images, onChange, highlight = null, reveal }:
           if (current !== shown.current.doc) return current;
           const next = fromCompose(written, current);
           shown.current = { ...shown.current, doc: next };
+          const made = readerArticle(page, next, latest.current.images);
+          fillGenerated(article, made);
           // The contents list beside the page follows the sections.
           if (kinds(next) !== kinds(current)) {
-            const list = readerArticle(page, next, latest.current.images).querySelector('.cs-rail');
+            const list = made.querySelector('.cs-rail');
             body.querySelector(':scope > .cs-rail')?.remove();
             if (list) body.insertBefore(list, article);
           }
@@ -352,6 +473,19 @@ export function ComposeView({ doc, images, onChange, highlight = null, reveal }:
         });
       },
     });
+    // The cursor starts in the title: at the very start it would hold the cover, and open its lines.
+    built.commands.setTextSelection(topLevel(built.state.doc, 'header')! + 2);
+    fillGenerated(article, drawn);
+    // The buttons of the slots and the gallery's tile are drawn into the page; their clicks come here.
+    const press = (e: MouseEvent) => {
+      const pressed = (e.target as Element).closest<HTMLElement>('[data-action]');
+      if (pressed) act(built, pressed.dataset.action as Action, pressed);
+    };
+    const hold = (e: MouseEvent) => {
+      if ((e.target as Element).closest('[data-action]')) e.preventDefault();
+    };
+    article.addEventListener('click', press);
+    article.addEventListener('mousedown', hold);
     win.scrollTo({ top: scrolled.current, behavior: 'instant' });
     const stopHeader = headerLines(built, article, win);
     setEditor(built);
@@ -363,6 +497,8 @@ export function ComposeView({ doc, images, onChange, highlight = null, reveal }:
       setSpot(null);
       setPlus(null);
       setMenu(null);
+      setButton(null);
+      setPanel(null);
       scrolled.current = win.scrollY;
       stopHeader();
       built.destroy();
@@ -440,7 +576,9 @@ export function ComposeView({ doc, images, onChange, highlight = null, reveal }:
       place();
     };
     const over = (e: MouseEvent) => {
-      const line = e.target instanceof (win as unknown as typeof globalThis).Element ? lineAt(editor, e.target) : null;
+      // Not instanceof: elements made by the editor belong to this window's classes, not the frame's.
+      const target = e.target as Element | null;
+      const line = target?.nodeType === 1 ? lineAt(editor, target) : null;
       // In the margin the last line stays, so the + can be reached.
       if (line === null || line === hovered) return;
       hovered = line;
@@ -462,6 +600,87 @@ export function ComposeView({ doc, images, onChange, highlight = null, reveal }:
       win.removeEventListener('resize', place);
     };
   }, [editor, page]);
+
+  // An item's button sits on the item under the pointer, else the one holding the cursor.
+  useEffect(() => {
+    if (!editor || !page) return;
+    const win = page.defaultView!;
+    let hovered: number | null = null;
+    const place = () => {
+      if (editor.isDestroyed) return;
+      const pos = hovered ?? (editor.view.hasFocus() ? itemAt(editor.state.doc, editor.state.selection.from) : null);
+      const rect = pos === null || itemButton(editor.state.doc, pos, latest.current.doc) === null ? null : rectOf(editor, pos);
+      setButton(rect ? { pos: pos!, rect } : null);
+    };
+    const typed = () => {
+      hovered = null;
+      place();
+    };
+    const over = (e: MouseEvent) => {
+      // Not instanceof: elements made by the editor belong to this window's classes, not the frame's.
+      const target = e.target as Element | null;
+      const pos = target?.nodeType === 1 ? itemUnder(editor, target) : null;
+      // In the margin the last item stays, so its button can be reached.
+      if (pos === null || pos === hovered) return;
+      hovered = pos;
+      place();
+    };
+    const blur = () => window.setTimeout(place, 0);
+    settings.current = () => {
+      const pos = itemAt(editor.state.doc, editor.state.selection.from);
+      if (pos !== null && itemButton(editor.state.doc, pos, latest.current.doc) !== null) setPanel(pos);
+    };
+    // A click on the page puts the popover away; the one that opens it from a picture comes after this.
+    const away = () => {
+      leavePanel();
+      setPanel(null);
+    };
+    editor.on('transaction', typed);
+    editor.on('focus', place);
+    editor.on('blur', blur);
+    page.addEventListener('mousemove', over);
+    page.addEventListener('mousedown', away, true);
+    win.addEventListener('scroll', place);
+    win.addEventListener('resize', place);
+    return () => {
+      editor.off('transaction', typed);
+      editor.off('focus', place);
+      editor.off('blur', blur);
+      page.removeEventListener('mousemove', over);
+      page.removeEventListener('mousedown', away, true);
+      win.removeEventListener('scroll', place);
+      win.removeEventListener('resize', place);
+    };
+  }, [editor, page]);
+
+  // A click outside the popover, in the editor around the page, puts it away.
+  useEffect(() => {
+    if (panel === null) return;
+    const away = (e: MouseEvent) => {
+      const target = e.target as Element;
+      if (target.closest('.itempanel, .itembtn')) return;
+      leavePanel();
+      setPanel(null);
+    };
+    document.addEventListener('mousedown', away, true);
+    return () => document.removeEventListener('mousedown', away, true);
+  }, [panel]);
+
+  // Pictures that arrive after the page was built are loaded into it, without building it again.
+  useEffect(() => {
+    page?.querySelectorAll<HTMLImageElement>('img[data-src]').forEach((img) => {
+      const url = resolve(img.dataset.src!);
+      if (img.getAttribute('src') !== url) img.setAttribute('src', url);
+    });
+  }, [images, page]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const confirmFrame = (keys: string[]) =>
+    latest.current.onChange((current) => {
+      const next = keys.reduce(confirmFrameField, current);
+      // Only who has checked it changes: the page already shows it, so it is not built again.
+      if (current === shown.current.doc) shown.current = { ...shown.current, doc: next };
+      return next;
+    });
 
   const backToPage = () => editor && focusPage(editor);
 
@@ -494,7 +713,7 @@ export function ComposeView({ doc, images, onChange, highlight = null, reveal }:
       'click',
       (e) => {
         const link = (e.target as Element | null)?.closest('a[href]');
-        if (link && !link.closest('[data-locked]')) e.preventDefault();
+        if (link?.closest('.ProseMirror')) e.preventDefault();
       },
       true,
     );
@@ -552,7 +771,7 @@ export function ComposeView({ doc, images, onChange, highlight = null, reveal }:
           items={menu.items}
           highlighted={menu.index}
           style={menuStyle(menu.rect, height)}
-          onChoose={(i) => run(chooseSlash((kind, line) => pick(editor, kind, line), undefined, i))}
+          onChoose={(i) => run(chooseSlash((kind, line) => pickFor(editor, kind, line), undefined, i))}
           onClose={backToPage}
         />
       )}
@@ -566,7 +785,7 @@ export function ComposeView({ doc, images, onChange, highlight = null, reveal }:
             setPlus(null);
             // Focus first, so a new line has the cursor; a picture's files are asked for in the same click.
             if (item.kind !== 'image') backToPage();
-            run(applyItem(item, plus.line, (kind, line) => pick(editor, kind, line)));
+            run(applyItem(item, plus.line, (kind, line) => pickFor(editor, kind, line)));
           }}
           onClose={() => {
             setPlus(null);
@@ -574,18 +793,56 @@ export function ComposeView({ doc, images, onChange, highlight = null, reveal }:
           }}
         />
       )}
+      {editor && button && !menu && !plus && panel === null && itemButton(editor.state.doc, button.pos, doc) !== null && (
+        <button
+          type="button"
+          className="itembtn"
+          style={
+            TEXT_ITEMS.has(editor.state.doc.nodeAt(button.pos)!.type.name)
+              ? { left: Math.round(Math.min(button.rect.right + 8, (page?.defaultView?.innerWidth ?? 0) - 120)), top: Math.round(button.rect.top) }
+              : { left: Math.round(button.rect.right - 8), top: Math.round(button.rect.top + 8), transform: 'translateX(-100%)' }
+          }
+          aria-label={`${itemButton(editor.state.doc, button.pos, doc) === '…' ? 'Settings' : itemButton(editor.state.doc, button.pos, doc)}: ${itemName(editor.state.doc, button.pos)}`}
+          aria-haspopup="dialog"
+          title={`${itemName(editor.state.doc, button.pos)} settings (Cmd or Ctrl + Enter)`}
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => {
+            leavePanel();
+            setPanel(button.pos);
+          }}
+        >
+          {itemButton(editor.state.doc, button.pos, doc)}
+        </button>
+      )}
+      {editor && panel !== null && editor.state.doc.nodeAt(panel) && (
+        <ItemPanel
+          key={panel}
+          editor={editor}
+          pos={panel}
+          doc={doc}
+          resolve={resolve}
+          hints={hints}
+          style={panelStyle(rectOf(editor, panel), page?.defaultView?.innerWidth ?? 0, height)}
+          onReplace={(picture) => replacePicture(editor, picture)}
+          onConfirmFrame={confirmFrame}
+          onMoved={() => setPanel(itemAt(editor.state.doc, editor.state.selection.from))}
+          onClose={(back) => {
+            setPanel(null);
+            if (back) focusPage(editor);
+          }}
+        />
+      )}
       <input
         ref={picker}
         type="file"
         hidden
-        multiple
         tabIndex={-1}
         accept={ACCEPT_ATTRIBUTE}
         onChange={(e) => {
           const files = Array.from(e.target.files ?? []);
           e.target.value = ''; // so choosing the same file again still counts
           const want = picking.current;
-          if (files.length && want && !want.editor.isDestroyed) void addPictures(want.editor, want.kind, want.line, files);
+          if (files.length && want && !want.editor.isDestroyed) want.use(files, want.pos);
         }}
       />
     </div>

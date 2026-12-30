@@ -246,7 +246,7 @@ export function App() {
 
       <main className="stage">
         {doc && images && COMPOSE && width === 'desktop' ? (
-          <ComposeView key={doc.id} doc={doc} images={images} onChange={store.edit} highlight={selection.card} reveal={reveal} />
+          <ComposeView key={doc.id} doc={doc} images={images} hints={hints} onChange={store.edit} highlight={selection.card} reveal={reveal} />
         ) : doc && images ? (
           <Preview
             key={doc.id}

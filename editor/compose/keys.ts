@@ -1,17 +1,22 @@
 /**
  * How the keys behave on the page. Plain ProseMirror commands, tested in Node.
  *
- * The header's parts, a section's headline and a quote's two lines are fields:
- * Enter moves on from them, and Backspace and Delete never join them to anything.
+ * The header's parts, a section's headline, a quote's two lines and the text of
+ * pictures, structured blocks and the footer are fields: Enter moves on from
+ * them, and Backspace and Delete never join them to anything.
  * Paragraphs and list items are writing: they split and join as in any editor.
  */
 import { Slice, type Node as PMNode } from '@tiptap/pm/model';
 import { Selection, TextSelection, type Command, type EditorState, type Transaction } from '@tiptap/pm/state';
 import { toDoc } from '../rich/markdown';
 import { NEW_BLOCK } from './shape';
+import { addOptionAfter, removeOption } from './structure';
 
 /** What a section's body is made of. */
-const BODY = new Set(['paragraph', 'list', 'quote', 'block']);
+const BODY = new Set(['paragraph', 'list', 'quote', 'figure', 'compare', 'gallery', 'decision', 'metrics', 'prototype', 'breakBlock']);
+
+/** The pieces whose fields the browser's own arrows would skip while they are empty and closed. */
+const CLOSED = new Set(['cover', 'hero', 'footer', 'figure', 'compare', 'gallery', 'decision', 'metrics', 'prototype']);
 
 function bodyCount(section: PMNode): number {
   let n = 0;
@@ -81,12 +86,32 @@ const enterInList: Command = (state, dispatch) => {
   return true;
 };
 
+/** Enter in an option starts the next one. An empty one is where the list ends. */
+const enterInOption: Command = (state, dispatch, view) => {
+  const { $from } = state.selection;
+  const depth = $from.depth - 1;
+  const option = $from.node(depth);
+  const options = $from.node(depth - 1);
+  const at = $from.before(depth);
+  if (option.textContent && addOptionAfter(at)(state, dispatch, view)) return true;
+  // On to why it won: past the last option, which goes if nothing was written in it.
+  const next = lineAfter(state.doc, $from.after(depth - 1));
+  if (next === null) return true;
+  const spare = !option.textContent && $from.index(depth - 1) === options.childCount - 1 && options.childCount > 2;
+  if (!spare) {
+    dispatch?.(cursorAt(state.tr, next));
+    return true;
+  }
+  return removeOption(at)(state, (tr) => dispatch?.(cursorAt(tr, tr.mapping.map(next))), view);
+};
+
 export const pressEnter: Command = (state, dispatch, view) => {
   const { $from, $to } = state.selection;
   const here = $from.parent.type.name;
   // A gap between two pictures: the editor's usual Enter does the right thing.
   if (!$from.parent.isTextblock) return false;
   if (here === 'listItem') return enterInList(state, dispatch, view);
+  if (here === 'optionLabel' || here === 'optionNote') return enterInOption(state, dispatch, view);
   const paragraph = state.schema.nodes.paragraph!;
 
   if (here === 'paragraph') {
@@ -106,23 +131,47 @@ export const pressEnter: Command = (state, dispatch, view) => {
     return true;
   }
 
-  // Under a headline that sits on a picture, and after a quote, Enter opens a line to write on.
+  // Under a headline that sits on a picture, and after a block's last line, Enter opens a line to write on.
   let open: number | null = null;
-  if (here === 'headline' && $from.node(-1).child($from.index(-1) + 1).type.name === 'block') open = $from.after();
-  if (here === 'quoteSpeaker') {
-    const end = $from.after(-1);
-    const next = state.doc.nodeAt(end);
-    if (next?.type !== paragraph || next.content.size) open = end;
+  if (here === 'headline' && $from.node(-1).child($from.index(-1) + 1).type.name !== 'paragraph') {
+    const under = $from.node(-1).child($from.index(-1) + 1).type.name;
+    if (under !== 'list' && under !== 'quote') open = $from.after();
+  }
+  const next = lineAfter(state.doc, $from.after());
+  const inBlock = $from.depth > 2 && $from.node(1).type.name === 'section';
+  if (inBlock && (next === null || next > $from.after(2))) {
+    const end = $from.after(2);
+    const below = state.doc.nodeAt(end);
+    if (below?.type !== paragraph || below.content.size) open = end;
   }
   if (open !== null) {
     const tr = state.tr.insert(open, paragraph.create());
     dispatch?.(cursorAt(tr, open + 1));
     return true;
   }
-  const next = lineAfter(state.doc, $from.after());
   if (next !== null) dispatch?.(cursorAt(state.tr, next));
   return true;
 };
+
+/**
+ * Up and down into a picture or structured block. Its empty lines are closed
+ * until the cursor is in it, so the browser's own arrows would pass it by.
+ */
+export const arrowInto =
+  (step: 1 | -1): Command =>
+  (state, dispatch, view) => {
+    const { $from, empty } = state.selection;
+    if (!view || !empty || !$from.parent.isTextblock || !view.endOfTextblock(step > 0 ? 'down' : 'up')) return false;
+    const target = step > 0 ? lineAfter(state.doc, $from.after()) : lineBefore(state.doc, $from.before());
+    if (target === null) return false;
+    const $to = state.doc.resolve(target);
+    const depth = $to.node(1).type.name === 'section' ? 2 : 1;
+    if ($to.depth < depth || !CLOSED.has($to.node(depth).type.name)) return false;
+    // Within one block everything is open already.
+    if ($from.depth >= depth && $from.before(depth) === $to.before(depth)) return false;
+    dispatch?.(cursorAt(state.tr, target));
+    return true;
+  };
 
 // ------------------------------------------------------ Backspace and Delete
 
@@ -164,6 +213,8 @@ export const pressBackspace: Command = (state, dispatch) => {
     }
     return true;
   }
+
+  if (here === 'optionLabel' && !$from.node(-1).textContent && removeOption($from.before(-1))(state, dispatch)) return true;
 
   if (here !== 'paragraph') {
     // A field: an empty one hands the cursor back, and nothing is ever joined to it.

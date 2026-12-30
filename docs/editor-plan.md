@@ -453,3 +453,22 @@ Checked: tests for adding, the menu and pasting; in the in-app browser, on a bla
 
 Not checked: Safari, Firefox, a screen reader, input methods, the real file dialog and a paste from the real clipboard (both were simulated in the page).
 
+
+## M10 result (2026-12-30)
+
+With `?compose`, pictures and structured blocks are now filled in on the page: cover, hero, figure, before and after, gallery, decision, metric, prototype, break and footer links.
+
+- **Text is typed in place:** captions, labels, the question, options and their notes, why and tradeoff, metric value, label, baseline and period, prototype title and note, footer links.
+- **A button on the item** (on hover, or while typing in it) opens a popover for what the page does not show: alt text, "decoration only", addresses, point kept in view, hero shape, the chosen option, "feature this", embed, shipped status, list style, confirming an AI draft, replace and remove. Clicking a picture opens it too, and so does Cmd/Ctrl+Enter.
+- **The button says what is missing:** "Add alt text", "Add address" or "Check draft".
+- **Faint slots** add a cover, a hero image and the two footer links. The gallery has a **+ Add images** tile.
+- **Removing:** every picture and structured block can be removed from its popover, and undo brings it back.
+- New files: `editor/compose/nodes.ts`, `structure.ts`, `furniture.ts`, `ItemPanel.tsx` and `editor/images/Focus.tsx`. No new packages.
+
+Also fixed on the way: since M9 the + beside a line had followed only the text cursor, not the mouse.
+
+Checked: 516 tests, typecheck and the editor build. One test rebuilds the whole sample on a blank case study using only page commands and gets the same content. In the in-app browser, on throwaway case studies deleted afterwards: the popovers, gallery move, add and remove, replace image, typing a decision, metric and prototype from blank, the four slots, and the read-only phone view. Your ten case studies and four images were unchanged.
+
+Not checked: the whole sample rebuilt by hand in the browser; Safari, Firefox, a screen reader, input methods; the real file dialog (files were handed to the input); confirming an AI draft, choosing the point kept in view and showing a prototype on the page in the browser (tests cover the first only).
+
+Still to come (M11): dragging to reorder, the side panel losing its fields, the outline switch, and dropping files onto the page.

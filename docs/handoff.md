@@ -20,7 +20,7 @@ pnpm install
 pnpm test && pnpm typecheck
 ```
 
-Expect 498 tests in 27 files. pnpm may warn that it ignored the `esbuild` build script; tests, typecheck and builds passed that way. If `editor/compose/` is missing, you have an old copy: it arrived with commit `d1630f8` (M6 to M9).
+Expect 516 tests in 28 files. pnpm may warn that it ignored the `esbuild` build script; tests, typecheck and builds passed that way. If `editor/compose/` is missing, you have an old copy: it arrived with commit `d1630f8` (M6 to M9).
 
 In these documents, **Stated** means the project's owner said it and **Defaulted** means Claude proposed it. A "Defaulted, Proposed" decision has not been confirmed, so it can change, but raise it with the owner and log the change rather than changing it silently.
 
@@ -55,8 +55,8 @@ The content sections and page pieces came from research done in conversation. Th
 | M7 | Writing on the page: proof. The owner approved the feel. | Done | `d1630f8` |
 | M8 | Writing text on the page | Done | `d1630f8` |
 | M9 | Adding and pasting on the page | Done | `d1630f8` |
-| **M10** | **Images and structured blocks on the page** | **Next** | |
-| M11 | Switch over to page editing | After M10 | |
+| M10 | Images and structured blocks on the page | Done | 2026-12-30 |
+| **M11** | **Switch over to page editing** | **Next** | |
 
 The repo is **public** on GitHub at [yorthehunter/case-study-builder](https://github.com/yorthehunter/case-study-builder): remote `origin`, branch `main`, first pushed 2026-12-30.
 
@@ -106,7 +106,7 @@ TypeScript, React 19, Vite 8, Tiptap 3, zod 4, vitest.
 | `core/` | Pure logic, no UI. `schema.ts` (the format), `sections.ts` and `frame.ts` (registries), `edit.ts` (document operations), `checklist.ts`, `hints.ts`, `integrity.ts`, `brief.ts` (the AI brief), `package.ts` and `zip.ts` (export format). |
 | `reader/` | `render.ts` turns a document into static HTML. `reader.css` holds the typography and color tokens. `debug.*` is the overlay. |
 | `editor/` | `App.tsx`; `store/` (saving, import/export); `rail/` (outline); `forms/` (side-panel fields, removed in M11); `preview/`; `images/`; `rich/` (the in-field text editor); `compose/` (writing on the page). |
-| `editor/compose/` | `ComposeView.tsx` (the view), `shape.ts` (JSON to editor document and back), `schema.ts` (page shape and keys), `keys.ts`, `prompts.ts`, `insert.ts`, `slash.ts`, `AddMenu.tsx`, `pictures.ts`, `page.css`. |
+| `editor/compose/` | `ComposeView.tsx` (the view), `shape.ts` (JSON to editor document and back), `schema.ts` (page shape and keys), `nodes.ts` (pictures and structured blocks), `structure.ts` (commands on them), `keys.ts`, `prompts.ts`, `insert.ts`, `slash.ts`, `furniture.ts` (slots and placeholders), `AddMenu.tsx`, `ItemPanel.tsx` (the popover), `pictures.ts`, `page.css`. |
 | `schema/` | Generated JSON Schema and AI brief. Do not edit by hand. |
 | `sample-data/` | A fictional case study and its generated images. |
 | `scripts/`, `tests/` | Build and check scripts; unit tests. |
@@ -131,10 +131,6 @@ Storage belongs to one browser and one address, so another machine, browser or p
 
 ## What is next
 
-**M10: images and structured blocks on the page.** Cover, hero, image, before and after, gallery, decision, metric, prototype, break, footer links. Text inside them is typed in place. Things the page does not show go in a popover on the item (D-143): alt text, "decoration only", link addresses, crop and focus point, hero fit, the chosen option, "feature this number", embed, shipped status, list style, and confirming an AI draft. Done when the whole sample can be rebuilt on the page.
-
-Limits that must hold while editing: 2 to 5 decision options, 3 to 8 gallery images, a metric value of 10 characters (a note, not a block), and image-first creation.
-
 **M11: switch over.** The side panel loses its text fields, drag to reorder, an on/off switch for the outlines that follow the cursor, old forms removed, then keyboard, screen reader, contrast and documentation passes. Done when no text field is left in the side panel.
 
 **Later, not started:** "Copy brief for AI" and import with a per-section review (spec Phase 3); project-type presets, PDF export, CLI or MCP access (Phase 4); static HTML export from the editor; Markdown export; hint suggestions in the editor; a screen for `sourceNotes`; phone-width editing.
@@ -145,7 +141,9 @@ Not yet decided: the product's name ("Case Study Builder" is a placeholder).
 
 - **Not tested at all:** Safari, Firefox, a real screen reader, input methods (Japanese, Chinese), a phone-width editor.
 - **Only simulated:** the file picker, the real clipboard, the download dialog, dragging files in from the desktop.
-- **On the page today:** dropping files does nothing; a block is removed only by undo or from the side panel; pictures and structured blocks open in the side panel to be filled in.
+- **On the page today:** dropping files does nothing; blocks cannot be dragged to reorder.
+- **Not tried in a browser (M10):** confirming an AI draft, choosing the point kept in view, showing a prototype on the page, and rebuilding the whole sample by hand (a test does it with page commands).
+- **Events inside the page's frame:** its elements can belong to either window, so do not use `instanceof Element` on event targets there.
 - **M6 leftover:** the whole sample was never rebuilt by hand in the editor; the round trip was tested from the sample file.
 - **Two tabs** on one case study: last write wins.
 - **Images are stored as given** (no resizing), and the browser can clear its storage. Export is the safeguard.

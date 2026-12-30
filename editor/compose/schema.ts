@@ -1,12 +1,12 @@
 /**
  * The shape of the on-page editor document.
  *
- * The page has a fixed shape (header, details, summary, sections, footer) that
- * typing cannot delete or reorder. The header's text, section headlines,
- * paragraphs, lists and quotes take text; every other piece is a locked node
- * that shows what the reader will see. Keys are in keys.ts.
+ * The page has a fixed shape (cover, header, details, hero, summary, sections,
+ * footer) that typing cannot delete or reorder. Every piece of text the page
+ * shows is a field to type in; pictures and structured blocks are in nodes.ts.
+ * Keys are in keys.ts.
  *
- * No DOM here: how a locked node looks is handed in by the view. So the schema,
+ * No DOM here: the view hands in only where pictures load from. So the schema,
  * keys and rules are all tested in Node on a plain editor state.
  */
 import { Extension, Node, type Extensions } from '@tiptap/core';
@@ -20,47 +20,22 @@ import { Gapcursor, UndoRedo } from '@tiptap/extensions';
 import { isHistoryTransaction } from '@tiptap/pm/history';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import { Plugin, type Command, type EditorState, type Transaction } from '@tiptap/pm/state';
-import type { NodeView } from '@tiptap/pm/view';
-import { SECTIONS, type Block, type SectionKind } from '../../core';
+import { SECTIONS, type SectionKind } from '../../core';
 import { isSafeUrl } from '../../core/inline';
 import { PAGE_ADD, type MenuItem } from './insert';
-import { pressBackspace, pressDelete, pressEnter, selectLine, shortcut } from './keys';
+import { arrowInto, pressBackspace, pressDelete, pressEnter, selectLine, shortcut } from './keys';
+import { blockNodeTypes } from './nodes';
 import { prompts } from './prompts';
 import { freshBlockId, META_FIELDS, NEW_BLOCK } from './shape';
 import { chooseSlash, closeSlash, moveSlash, openSlash, slashPlugin, type PickImages } from './slash';
 
-/** What the view provides so a locked node can be shown. Returns a DOM element. */
-export type LockedElement = (node: PMNode) => NodeView['dom'];
-
-interface LockedOptions {
-  element: LockedElement | null;
-}
-
 const hidden = (value: unknown) => ({ default: value, rendered: false });
 const label = (kind: unknown) => SECTIONS[kind as SectionKind]?.label ?? '';
-
-/** A piece of the page that is shown as the reader shows it, and cannot be typed in. */
-function locked(name: 'part' | 'block', attributes: Record<string, unknown>) {
-  return Node.create<LockedOptions>({
-    name,
-    atom: true,
-    selectable: false,
-    marks: '',
-    addOptions: () => ({ element: null }),
-    addAttributes: () => Object.fromEntries(Object.entries(attributes).map(([k, v]) => [k, hidden(v)])),
-    renderHTML: () => ['div', { 'data-locked': name }],
-    addNodeView() {
-      const element = this.options.element;
-      if (!element) return null;
-      return ({ node }) => ({ dom: element(node), ignoreMutation: () => true });
-    },
-  });
-}
 
 // ----------------------------------------------------------------- the header
 
 // No cursor between the fixed pieces: there is nothing to write there.
-const PageDocument = Document.extend({ content: 'part? header meta part? summary part* section* part?', allowGapCursor: false });
+const PageDocument = Document.extend({ content: 'cover? header meta hero? summary section* footer?', allowGapCursor: false });
 
 const Header = Node.create({
   name: 'header',
@@ -111,7 +86,7 @@ const MetaField = Node.create({
   ],
 });
 
-/** "Shipped" or not, set in the side panel. */
+/** "Shipped" or not, set from the details' popover. */
 const MetaStatus = Node.create({
   name: 'metaStatus',
   atom: true,
@@ -119,7 +94,7 @@ const MetaStatus = Node.create({
   addAttributes: () => ({ shipped: hidden(false) }),
   renderHTML: ({ node }) => [
     'div',
-    { 'data-locked': 'status', contenteditable: 'false' },
+    { contenteditable: 'false' },
     ['dt', 'Status'],
     ['dd', node.attrs.shipped ? 'Shipped' : 'Not shipped'],
   ],
@@ -137,7 +112,7 @@ const Summary = Node.create({
 
 const Section = Node.create({
   name: 'section',
-  content: 'eyebrow headline (paragraph | list | quote | block)+',
+  content: 'eyebrow headline (paragraph | list | quote | figure | compare | gallery | decision | metrics | prototype | breakBlock)+',
   isolating: true,
   addAttributes: () => ({ sectionId: hidden(''), anchor: hidden(''), kind: hidden('') }),
   renderHTML: ({ node }) => ['section', { class: 'cs-section', id: node.attrs.anchor as string }, 0],
@@ -247,8 +222,7 @@ function skeleton(doc: PMNode): string {
   const out: string[] = [];
   doc.descendants((node) => {
     if (node.isText || isWritten(node)) return false;
-    const blocks = node.type.name === 'block' ? (node.attrs.blocks as Block[]).map((b) => b.id).join(',') : '';
-    out.push(`${node.type.name}:${node.attrs.sectionId ?? ''}:${node.attrs.name ?? node.attrs.field ?? ''}:${blocks}`);
+    out.push(`${node.type.name}:${node.attrs.sectionId ?? ''}:${node.attrs.field ?? ''}:${node.attrs.blockId ?? ''}`);
     return !node.isTextblock;
   });
   return out.join('|');
@@ -270,10 +244,9 @@ export function assignIds(state: EditorState): Transaction | null {
   const written: { node: PMNode; pos: number }[] = [];
   state.doc.descendants((node, pos) => {
     if (node.type.name === 'section') used.add(node.attrs.sectionId as string);
-    if (node.type.name === 'block') (node.attrs.blocks as Block[]).forEach((b) => used.add(b.id));
+    if (node.attrs.blockId) used.add(node.attrs.blockId as string);
     if (isWritten(node)) {
       written.push({ node, pos });
-      if (node.attrs.blockId) used.add(node.attrs.blockId as string);
       return false;
     }
     return !node.isTextblock;
@@ -310,8 +283,12 @@ export const pageRules = () =>
 // -------------------------------------------------------------- extensions
 
 export interface ComposeOptions {
-  /** How locked pieces look. Left out in tests, which only need the shape. */
-  element?: LockedElement;
+  /** Where a picture loads from. Left out in tests, which only need the shape. */
+  resolve?: (src: string) => string;
+  /** What the view draws over the page (furniture.ts). It needs a DOM, so it is handed in. */
+  plugins?: () => Plugin[];
+  /** Cmd/Ctrl+Enter: the settings of the item holding the cursor. */
+  onSettings?: () => void;
   /** Cmd/Ctrl+K. */
   onLink?: () => void;
   /** A picture was chosen from the "/" menu: ask for its files. */
@@ -320,13 +297,14 @@ export interface ComposeOptions {
   onAdded?: (item: MenuItem) => void;
 }
 
-export function composeExtensions({ element, onLink, onPick = () => {}, onAdded }: ComposeOptions = {}): Extensions {
+export function composeExtensions({ resolve, plugins = () => [], onSettings, onLink, onPick = () => {}, onAdded }: ComposeOptions = {}): Extensions {
   const Keys = Extension.create({
     name: 'pageKeys',
     priority: 1000,
     addProseMirrorPlugins: () => [
       pageRules(),
       prompts(),
+      ...plugins(),
       slashPlugin(),
       new Plugin({
         props: {
@@ -348,8 +326,12 @@ export function composeExtensions({ element, onLink, onPick = () => {}, onAdded 
         // While the "/" menu is open these keys belong to it.
         Enter: () => (this.editor.view.composing ? false : run(chooseSlash(onPick, onAdded))() || run(pressEnter)()),
         Tab: run(chooseSlash(onPick, onAdded)),
-        ArrowDown: run(moveSlash(1)),
-        ArrowUp: run(moveSlash(-1)),
+        ArrowDown: () => run(moveSlash(1))() || run(arrowInto(1))(),
+        ArrowUp: () => run(moveSlash(-1))() || run(arrowInto(-1))(),
+        'Mod-Enter': () => {
+          onSettings?.();
+          return true;
+        },
         Escape: run(closeSlash),
         'Shift-Enter': () => true,
         Backspace: run(pressBackspace),
@@ -363,7 +345,6 @@ export function composeExtensions({ element, onLink, onPick = () => {}, onAdded 
     },
   });
 
-  const pieces = { element: element ?? null };
   return [
     PageDocument,
     Header,
@@ -383,8 +364,7 @@ export function composeExtensions({ element, onLink, onPick = () => {}, onAdded 
     QuoteText,
     QuoteSpeaker,
     Text,
-    locked('part', { name: '' }).configure(pieces),
-    locked('block', { blocks: [] }).configure(pieces),
+    ...blockNodeTypes(resolve),
     Bold,
     Italic,
     Code.extend({ excludes: '' }),

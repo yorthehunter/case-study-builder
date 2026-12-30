@@ -523,7 +523,10 @@ describe('adding from the page', () => {
     p.go('paragraph');
     add(p, 'decision');
     expect(types(p.doc)).toEqual(['decision']);
-    expect(p.here).toEqual(['paragraph', '']);
+    // The cursor starts in the block, and the line below it is there to write on.
+    expect(p.here).toEqual(['question', '']);
+    p.type('Which?');
+    p.go('paragraph');
     p.type('Then');
     expect(types(p.doc)).toEqual(['decision', 'paragraph']);
     expect(parseCaseStudy(p.doc).ok).toBe(true);
@@ -555,7 +558,7 @@ describe('adding from the page', () => {
     add(p, 'metric');
     expect(types(p.doc)).toEqual(['metric', 'metric']);
     let rows = 0;
-    p.state.doc.descendants((n) => void (n.type.name === 'block' && rows++));
+    p.state.doc.descendants((n) => void (n.type.name === 'metrics' && rows++));
     expect(rows).toBe(1);
   });
 

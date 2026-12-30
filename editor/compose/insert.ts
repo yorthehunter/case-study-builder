@@ -11,9 +11,9 @@ import type { Node as PMNode, Schema } from '@tiptap/pm/model';
 import { closeHistory } from '@tiptap/pm/history';
 import { TextSelection, type EditorState, type Transaction } from '@tiptap/pm/state';
 import { BLOCKS, SECTION_LIST, newBlock, type Block, type BlockType, type SectionKind, type Tier } from '../../core';
-import { freshBlockId, NEW_BLOCK } from './shape';
+import { blockNodes, freshBlockId, NEW_BLOCK } from './shape';
 
-/** Marks a change that may add locked pieces and sections. Typing never carries it. */
+/** Marks a change that may add or remove pieces of the page. Typing never carries it. */
 export const PAGE_ADD = 'pageAdd';
 
 export type ImageKind = 'figure' | 'compare' | 'gallery';
@@ -120,7 +120,6 @@ function usedIds(doc: PMNode): Set<string> {
   doc.descendants((node) => {
     if (node.attrs.sectionId) used.add(node.attrs.sectionId as string);
     if (node.attrs.blockId) used.add(node.attrs.blockId as string);
-    if (node.type.name === 'block') (node.attrs.blocks as Block[]).forEach((b) => used.add(b.id));
     return !node.isTextblock;
   });
   return used;
@@ -162,32 +161,50 @@ export function insertWriting(state: EditorState, line: number, type: 'paragraph
 }
 
 /**
- * Put locked blocks on the page, and leave the cursor on a line to write on
- * below them. A metric joins a row of metrics it lands beside.
+ * Put pictures or structured blocks on the page, with the cursor in the first
+ * one's first field, and a line to write on below them. A metric joins a row of
+ * metrics it lands beside.
  */
 export function insertBlocks(state: EditorState, line: number, blocks: readonly Block[], replace = false): Transaction {
   const { from, to } = place(state.doc, line, replace);
-  const type = state.schema.nodes.block!;
   const tr = state.tr;
   if (to > from) tr.delete(from, to);
   const $from = tr.doc.resolve(from);
   const [above, below] = [$from.nodeBefore, $from.nodeAfter];
-  const isRow = (node: PMNode | null) => node?.type === type && (node.attrs.blocks as Block[])[0]?.type === 'metric';
+  const isRow = (node: PMNode | null) => node?.type.name === 'metrics';
+  const nodes = blockNodes(blocks).map((json) => state.schema.nodeFromJSON(json));
 
-  let end = from;
+  /** Where the first block added starts, and where the last one ends. */
+  let first = from;
+  let end: number;
   if (blocks.every((b) => b.type === 'metric') && (isRow(above) || isRow(below))) {
     const beside = isRow(above) ? above! : below!;
-    const at = isRow(above) ? from - above!.nodeSize : from;
-    const row = beside.attrs.blocks as Block[];
-    tr.setNodeMarkup(at, undefined, { blocks: isRow(above) ? [...row, ...blocks] : [...blocks, ...row] });
-    end = at + beside.nodeSize;
+    const added: PMNode[] = [];
+    nodes[0]!.forEach((metric) => added.push(metric));
+    first = isRow(above) ? from - 1 : from + 1;
+    tr.insert(first, added);
+    end = isRow(above) ? from + added.reduce((n, node) => n + node.nodeSize, 0) : from + beside.nodeSize + added.reduce((n, node) => n + node.nodeSize, 0);
   } else {
-    const nodes = blocks.map((b) => type.create({ blocks: [b] }));
     tr.insert(from, nodes);
     end = from + nodes.reduce((n, node) => n + node.nodeSize, 0);
   }
   if (!isWritten(tr.doc.resolve(end).nodeAfter)) tr.insert(end, state.schema.nodes.paragraph!.create());
-  return added(tr, inside(tr.doc.nodeAt(end)!, end));
+  // A break has nothing to type in: go on below it.
+  return added(tr, firstLine(tr.doc, first, end) ?? inside(tr.doc.nodeAt(end)!, end));
+}
+
+/** Where to start typing between two positions: the first empty line, else the first one. */
+function firstLine(doc: PMNode, from: number, to: number): number | null {
+  let first: number | null = null;
+  let empty: number | null = null;
+  doc.nodesBetween(from, to, (node, pos) => {
+    if (node.isTextblock && pos >= from && pos < to) {
+      first ??= pos + 1;
+      if (!node.content.size) empty ??= pos + 1;
+    }
+    return empty === null;
+  });
+  return empty ?? first;
 }
 
 /** A new section after the one the line is in, with the cursor on its headline. */

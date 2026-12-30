@@ -170,7 +170,18 @@
 | D-164 | Backspace and Delete never join header parts, headlines or quote lines. A first list item turns back into a paragraph; a paragraph under a list joins its last item. | Defaulted | Proposed | 2026-12-29 |
 | D-165 | A section added from the page goes after the one holding the cursor. | Defaulted | Proposed | 2026-12-29 |
 | D-166 | Adding replaces an empty line, else goes below it; from a headline it goes to the top of the section. Neighboring metrics share a row. | Defaulted | Proposed | 2026-12-29 |
-| D-167 | Until M10, a picture or structured block added on the page opens in the side panel to be filled in. | Defaulted | Proposed | 2026-12-29 |
+| D-167 | Until M10, a picture or structured block added on the page opens in the side panel to be filled in. | Defaulted | Superseded by D-172 | 2026-12-29 |
 | D-168 | "/" opens only on an empty paragraph. The menu offers the side panel's block types and the sections not yet used. | Defaulted | Proposed | 2026-12-29 |
 | D-169 | Pasted plain lists and quotes become blocks and headings become paragraphs; formatted lists and quotes stay as they are. | Defaulted | Proposed | 2026-12-29 |
-
+| D-170 | An item's popover opens from a button that shows on it on hover, or while typing in it. Clicking a picture opens it too. | Stated | Accepted | 2026-12-30 |
+| D-171 | Cover, hero and footer links are added from faint slots on the page. Each slot goes once filled. | Stated | Accepted | 2026-12-30 |
+| D-172 | Text inside pictures and structured blocks is typed on the page. Enter in an option adds the next, Backspace in an empty one removes it, and a gallery has a + tile. The limits of 2 to 5 options and 3 to 8 images hold. | Stated | Accepted | 2026-12-30 |
+| D-173 | Every picture and structured block can be removed where it is, and undo brings it back. | Stated | Accepted | 2026-12-30 |
+| D-174 | Cmd/Ctrl+Enter opens the popover of the item holding the cursor; Escape closes it. | Defaulted | Proposed | 2026-12-30 |
+| D-175 | The item button says what is missing ("Add alt text", "Add address", "Check draft"), else "…". | Defaulted | Proposed | 2026-12-30 |
+| D-176 | A before and after is removed only as a whole. A gallery at three images offers removing the gallery, not one image. | Defaulted | Proposed | 2026-12-30 |
+| D-177 | If the chosen option is removed, the choice moves to the option now in its place. Backspace does not remove an option that still has a note. | Defaulted | Proposed | 2026-12-30 |
+| D-178 | Optional lines inside a block (captions, option note, tradeoff, baseline, period, prototype note) open while the cursor is in that block. | Defaulted | Proposed | 2026-12-30 |
+| D-179 | Typing in a block that waits on the writer marks it written by the writer and confirmed. | Defaulted | Proposed | 2026-12-30 |
+| D-180 | A footer link added from its slot is stored once it has text or an address. | Defaulted | Proposed | 2026-12-30 |
+| D-181 | A metric value over 10 characters shows a note under it on the page; nothing is blocked. | Defaulted | Proposed | 2026-12-30 |

@@ -1,6 +1,6 @@
 /* What the writing view adds on top of the reader's stylesheet: ProseMirror's
- * own needs, the empty prompts, and a hint on the pieces that cannot be typed
- * in yet. Uses the reader's tokens only. */
+ * own needs, the empty prompts, the slots and the few looks that editing a
+ * picture or structured block needs. Uses the reader's tokens only. */
 
 html {
   /* The view keeps its own place when empty lines close above the window. */
@@ -15,27 +15,17 @@ html {
   overflow-wrap: break-word;
   caret-color: var(--text);
 }
-/* The reader's HTML has line breaks between its tags, which must not show. */
-.ProseMirror [data-locked] {
-  white-space: normal;
-  cursor: default;
-}
-.ProseMirror figure[data-locked]:hover,
-.ProseMirror div[data-locked]:hover,
-.ProseMirror section[data-locked]:hover,
-.ProseMirror footer[data-locked]:hover {
-  outline: 1px dashed var(--muted);
-  outline-offset: 4px;
-}
-
 /* Prompts on empty lines. Wrapped lines carry theirs on the element that holds the text.
  * The float is as tall as its words, so a prompt of two lines does not run into what
  * follows, and the margin gives the cursor the start of the line. */
-.ProseMirror :is(h1, h2, p, figcaption).is-empty,
+.ProseMirror :is(h1, h2, h3, figcaption).is-empty,
+.ProseMirror p.is-empty:not(.cs-lead),
+.ProseMirror :is(strong, span).is-empty,
 .ProseMirror .is-empty > :is(p, dd) {
   display: flow-root;
 }
-.ProseMirror :is(h1, h2, p, li, figcaption).is-empty::before,
+.ProseMirror :is(h1, h2, h3, li, figcaption, strong, span).is-empty::before,
+.ProseMirror p.is-empty:not(.cs-lead)::before,
 .ProseMirror .is-empty > :is(p, dd)::before {
   content: attr(data-placeholder);
   float: left;
@@ -76,6 +66,133 @@ html {
 .ProseMirror:not([data-header]) > .cs-meta > div.is-empty:not(.is-waiting),
 .ProseMirror:not([data-header]) > .cs-meta:not(:has(> div:not(.is-empty), > div.is-waiting)) {
   display: none;
+}
+
+/* "Why." and "Tradeoff." are followed on their own line by the prompt. */
+.ProseMirror .cs-lead.is-empty > span::after {
+  content: var(--prompt);
+  color: var(--text-2);
+  font-style: italic;
+  pointer-events: none;
+}
+
+/* Lines the page can do without are closed until the cursor is in their block.
+ * !important: it must win over every way a line is shown. */
+.ProseMirror .is-empty.is-optional {
+  display: none !important;
+}
+.ProseMirror .is-active .is-empty.is-optional:not(.cs-lead) {
+  display: flow-root !important;
+}
+.ProseMirror .is-active .is-empty.is-optional.cs-lead {
+  display: block !important;
+}
+
+/* The reader's words between typed ones. */
+.ProseMirror [contenteditable="false"] {
+  cursor: default;
+  user-select: none;
+}
+.ProseMirror .cs-options li.is-chosen::before {
+  content: "✓ Chosen";
+  display: block;
+  margin-bottom: 0.15rem;
+  font-family: var(--font-ui);
+  font-size: var(--step-label);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+.ProseMirror .cs-metric-context > span:not(.is-empty) + span:not(.is-empty)::before {
+  content: " · ";
+}
+.ProseMirror .cs-metric-context > span.is-empty {
+  display: block;
+}
+.ProseMirror .cs-metric-context:not(:has(> span:not(.is-optional))) {
+  display: none;
+}
+.ProseMirror .cs-metrics.is-active .cs-metric-context {
+  display: block;
+}
+.ProseMirror .cs-metric-value.is-long::after {
+  content: "Long for a big number: put the rest below";
+  display: block;
+  margin-top: 0.35rem;
+  font: 400 var(--step-small) / 1.4 var(--font-ui);
+  letter-spacing: 0;
+  color: var(--text-2);
+}
+
+.ProseMirror img[data-picture] {
+  cursor: pointer;
+}
+/* An embedded frame is shown, not used, while the page is being written. */
+.ProseMirror iframe {
+  pointer-events: none;
+}
+.ProseMirror .compose-embed::after {
+  content: "The prototype shows here once it has an address.";
+  display: block;
+  margin-top: 0.3rem;
+  font: italic 400 var(--step-small) / 1.4 var(--font-ui);
+  color: var(--text-2);
+}
+.ProseMirror .cs-prototype {
+  width: auto;
+}
+
+/* Faint places for what is not there yet, and the gallery's "+" tile. */
+.compose-slot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.75rem;
+  margin-top: 2rem;
+  white-space: normal;
+  user-select: none;
+}
+.compose-slot--cover {
+  margin-top: 0.75rem;
+  margin-bottom: -2.5rem;
+}
+.cs > .compose-slot--cover + .cs-header {
+  padding-top: clamp(4rem, 3rem + 3vw, 5rem);
+}
+.cs > .compose-slot[class*="footer"] {
+  margin-top: 4rem;
+}
+.compose-slot button,
+.compose-tile button {
+  min-height: 2.75rem;
+  padding: 0.5rem 1rem;
+  font: 500 var(--step-small) / 1.4 var(--font-ui);
+  color: var(--text-2);
+  background: transparent;
+  border: 1px dashed var(--rule);
+  border-radius: 10px;
+  cursor: pointer;
+}
+.compose-slot--cover button,
+.compose-slot--hero button {
+  flex: 1;
+}
+.compose-slot button:hover,
+.compose-slot button:focus-visible,
+.compose-tile button:hover,
+.compose-tile button:focus-visible {
+  color: var(--text);
+  border-color: var(--muted);
+}
+.compose-tile {
+  display: flex;
+  flex-direction: column;
+  list-style: none;
+}
+.compose-tile button {
+  width: 100%;
+  aspect-ratio: var(--ar, 4 / 3);
 }
 
 .compose-off {
