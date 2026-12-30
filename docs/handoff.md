@@ -58,7 +58,7 @@ The content sections and page pieces came from research done in conversation. Th
 | **M10** | **Images and structured blocks on the page** | **Next** | |
 | M11 | Switch over to page editing | After M10 | |
 
-There is **no git remote**. Nothing has been pushed anywhere. Branch `main`.
+The repo is **public** on GitHub at [yorthehunter/case-study-builder](https://github.com/yorthehunter/case-study-builder): remote `origin`, branch `main`, first pushed 2026-12-30.
 
 Two editors exist side by side until M11:
 
