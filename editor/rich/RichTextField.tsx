@@ -236,7 +236,7 @@ interface BarProps {
   onDone: () => void;
 }
 
-function FormatBar({ editor, left, top, linking, onLink, onDone }: BarProps) {
+export function FormatBar({ editor, left, top, linking, onLink, onDone }: BarProps) {
   const toggles = [
     { name: 'bold', label: 'Bold', face: <strong>B</strong>, keys: `${MOD}B`, run: () => editor.chain().focus().toggleBold().run() },
     { name: 'italic', label: 'Italic', face: <em>I</em>, keys: `${MOD}I`, run: () => editor.chain().focus().toggleItalic().run() },

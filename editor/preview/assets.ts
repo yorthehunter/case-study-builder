@@ -32,6 +32,12 @@ const SAMPLE_IMAGE_URLS = import.meta.glob<string>('../../sample-data/images/*',
 /** The paths the example's pictures use ("images/hero.svg"), which a new image must not take. */
 export const SAMPLE_IMAGE_PATHS: readonly string[] = Object.keys(SAMPLE_IMAGE_URLS).map((key) => `images/${key.split('/').pop()}`);
 
+/** The bytes of one of the sample's images, by the path the document uses. */
+export async function sampleImageBytes(path: string): Promise<Uint8Array | undefined> {
+  const url = Object.entries(SAMPLE_IMAGE_URLS).find(([key]) => path === `images/${key.split('/').pop()}`)?.[1];
+  return url ? new Uint8Array(await (await fetch(url)).arrayBuffer()) : undefined;
+}
+
 /** Load the sample's images and turn each into a blob URL, keyed by the path the document uses ("images/hero.svg"). */
 export async function loadSampleImages(): Promise<Map<string, string>> {
   const out = new Map<string, string>();

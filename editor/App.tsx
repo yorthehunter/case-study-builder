@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useReducer, useState } from 'react';
 import { buildChecklist, hintsFor, imagePaths } from '../core';
+import { ComposeView } from './compose/ComposeView';
 import { announce, focusInPanel, jumpTo, takePendingJump } from './focus';
 import { DocumentsDialog } from './panels/DocumentsDialog';
 import { imageLibrary, useImageLibrary } from './images/browser';
@@ -8,6 +9,7 @@ import { formatBytes } from './images/intake';
 import { useImageNotice, imageNotice } from './images/notice';
 import { guardStrayDrops, handlePaste } from './images/paste';
 import { loadSampleImages } from './preview/assets';
+import { exportToFile } from './store/files';
 import { Preview, type PreviewWidth, type Reveal } from './preview/Preview';
 import { panelId, rowForAnchor } from './rail/anchors';
 import { buildRail, type Card, type Row, type RowKey } from './rail/model';
@@ -21,6 +23,9 @@ const SAVE_LABEL = {
   unsaved: 'Unsaved changes',
   error: 'Not saved',
 } as const;
+
+/** Writing on the page is on trial: add `?compose` to the address. */
+const COMPOSE = new URLSearchParams(window.location.search).has('compose');
 
 /**
  * The editor: an outline of the page on the left, where its parts are edited,
@@ -117,7 +122,7 @@ export function App() {
     const target = rail ? rowForAnchor(rail, p.anchor) : undefined;
     if (target && target.row !== selection.open) {
       dispatch({ type: 'openRow', ...target });
-      show(target.row);
+      if (p.reveal) show(target.row);
     }
     jumpTo(p.anchor, p.scroll);
     // Only an edit asks for a jump.
@@ -146,9 +151,21 @@ export function App() {
     <div className="app">
       <header className="bar">
         <h1 className="bar__title">Case Study Builder</h1>
+        {COMPOSE && <span className="save">Trial: write the text on the page</span>}
         <button type="button" onClick={() => setDocsOpen(true)}>
           Case studies ({s.summaries.length})
         </button>
+        {s.currentId && (
+          <button
+            type="button"
+            onClick={async () => {
+              const result = await exportToFile(s.currentId!);
+              imageNotice.set({ kind: result.ok ? (result.lines.length > 1 ? 'warning' : 'info') : 'error', lines: result.lines });
+            }}
+          >
+            Export
+          </button>
+        )}
         <span className={`save save--${s.save.state}`} role="status" aria-live="polite">
           {SAVE_LABEL[s.save.state]}
           {s.save.state === 'error' && s.save.message ? `: ${s.save.message}` : ''}
@@ -183,7 +200,7 @@ export function App() {
           </div>
         )}
         {imageNote && (
-          <div className={`notice${imageNote.kind === 'warning' ? ' notice--warning' : ''}`} role={imageNote.kind === 'error' ? 'alert' : 'status'}>
+          <div className={`notice notice--${imageNote.kind}`} role={imageNote.kind === 'error' ? 'alert' : 'status'}>
             <span>
               {imageNote.lines.map((l) => (
                 <span key={l} className="notice__line">
@@ -228,7 +245,9 @@ export function App() {
       )}
 
       <main className="stage">
-        {doc && images ? (
+        {doc && images && COMPOSE && width === 'desktop' ? (
+          <ComposeView key={doc.id} doc={doc} images={images} onChange={store.edit} highlight={selection.card} reveal={reveal} />
+        ) : doc && images ? (
           <Preview
             key={doc.id}
             doc={doc}

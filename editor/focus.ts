@@ -3,14 +3,15 @@
  * putting the cursor in a field, and telling screen readers what happened.
  */
 
-let pending: { anchor: string; scroll: boolean } | null = null;
+let pending: { anchor: string; scroll: boolean; reveal: boolean } | null = null;
 
 /**
  * Ask for the cursor to go to an element once the next render has put it on
  * screen (for example the block that was just added). `App` carries it out.
+ * `reveal: false` leaves the page where it is, for something added on the page itself.
  */
-export function jumpAfterRender(anchor: string, options: { scroll?: boolean } = {}) {
-  pending = { anchor, scroll: options.scroll ?? true };
+export function jumpAfterRender(anchor: string, options: { scroll?: boolean; reveal?: boolean } = {}) {
+  pending = { anchor, scroll: options.scroll ?? true, reveal: options.reveal ?? true };
 }
 
 export function takePendingJump() {

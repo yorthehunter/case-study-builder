@@ -28,13 +28,13 @@ import type { AddedImage, IntakeFile } from './library';
 
 const current = (): CaseStudyDoc | null => store.getState().current;
 
-const asImage = (i: AddedImage): ImageData => ({ src: i.path, width: i.width, height: i.height, alt: '', caption: '' });
+export const asImage = (i: AddedImage): ImageData => ({ src: i.path, width: i.width, height: i.height, alt: '', caption: '' });
 
 /**
  * Store the files, in order. Returns the ones that were added to the case study
  * still open; what went wrong with the rest is shown to the writer.
  */
-async function takeIn(files: readonly File[], fallbackName: string): Promise<AddedImage[]> {
+export async function takeIn(files: readonly File[], fallbackName: string): Promise<AddedImage[]> {
   const docId = store.getState().currentId;
   if (!docId || files.length === 0) return [];
   // The library follows the open case study; make sure it is the one the files belong to.

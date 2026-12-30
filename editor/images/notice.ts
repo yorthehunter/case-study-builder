@@ -1,12 +1,12 @@
 /**
- * What the image intake has to tell the writer: a file it refused and why, or a
- * warning about one it took. One message at a time, shown under the top bar,
+ * What the editor has to tell the writer about files: an image it refused and
+ * why, a warning about one it took, or what an export or import did. One message at a time, shown under the top bar,
  * because paste and drop can happen anywhere on the page.
  */
 import { useSyncExternalStore } from 'react';
 
 export interface ImageNotice {
-  kind: 'error' | 'warning';
+  kind: 'error' | 'warning' | 'info';
   lines: string[];
 }
 

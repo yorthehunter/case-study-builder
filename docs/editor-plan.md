@@ -1,6 +1,6 @@
 # Editor plan (Phase 2)
 
-Status: **M0 to M5 done, and M4.5 (the outline rail redesign) is built** (2026-12-22), with its Figma styling pass. M6 is last. Drafted 2026-12-18.
+Status: **M0 to M6 done**, including M4.5 (the outline rail redesign) and its Figma styling pass. **M7 to M9 are built** (2026-12-29), behind `?compose`. Next: M10 and M11, [writing on the page](#write-on-the-page-planned-2026-12-28). Drafted 2026-12-18.
 
 Goal, from the spec: **write a full case study from scratch without touching JSON.**
 
@@ -314,3 +314,142 @@ Where it differs from the frames, on purpose: rows are 44px, not 22px (D-105); n
 Still different: the row icons are the editor's own drawings, not the file's Iconoir icons.
 
 Checked in the in-app browser (Chromium): light and dark, text contrast in the states opened (lowest 4.96:1), desktop and phone preview. Not checked: Safari, Firefox, a screen reader.
+
+## Write on the page (planned 2026-12-28)
+
+Goal: **write and arrange a whole case study on the page itself, with no text fields in the side panel.** It should feel like writing in a document, not filling in a form.
+
+### Your answers
+
+| Question | Answer | Logged |
+|---|---|---|
+| How does writing work? | One continuous document | D-142 |
+| Alt text, link addresses and other things not shown as text | A popover on the item | D-143 |
+| Side panel | Outline and guidance: jump, see what is missing, help, add, reorder and remove. No text fields. | D-144 |
+| Adding a block | A + beside the line, and / on an empty line | D-145 |
+| Empty parts | Prompts where you are working | D-146 |
+| Debug outlines and tags | Follow the cursor, with an on/off switch | D-147 |
+| Extras | Undo and redo, smart paste, drag to reorder | D-148 |
+| Order | Export and import first | D-149 |
+
+### How it works
+
+- **One editor document per case study** (Tiptap, already used for paragraphs) with a fixed shape: cover, title, subtitle, details, hero, summary, sections (headline and blocks), footer links. Typing cannot delete or reorder the fixed parts.
+- **The stored format does not change.** The editor document is built from the `case-study/1` JSON and written back as you type, keeping block ids, who wrote each block and its status. The reader, checklist, schema and AI brief stay as they are.
+- **Typed in place:** every piece of text the page shows, including inside decisions, metrics, prototypes and captions.
+- **In a popover:** alt text, "decoration only", link addresses, crop and focus point, hero fit, the chosen option, "feature this number", embed, shipped status, list style, and confirming an AI draft.
+- **Generated, not typed:** key metrics strip and "On this page".
+- **Formatting** (bold, italic, code, link) only where the reader supports it. Speaker, before and after labels, details, metric fields and footer labels stay plain.
+- **Desktop** is the editor, drawn with the reader's stylesheet. **Phone** stays the current read-only preview.
+
+### Writing behavior
+
+| Action | Result |
+|---|---|
+| Enter in a paragraph | A new paragraph, as today |
+| Enter in a title, subtitle or heading | Moves to the next part |
+| Enter in a list | Next item; on an empty item, leaves the list |
+| Backspace at the start of a paragraph | Joins it to the one above |
+| Arrow keys | Move from block to block |
+| / on an empty line, or + beside a line | Menu: paragraph, list, quote, image, before and after, gallery, decision, metric, prototype, break |
+| Cmd+Z, Shift+Cmd+Z | Undo and redo, including removed blocks |
+| Pasting several paragraphs or a list | Matching blocks |
+| Drag handle | Reorders blocks; Move up and Move down stay for the keyboard |
+
+Empty prompts: the title and required parts always show one; optional parts, such as captions, only in the block or section holding the cursor. Sections you have not started stay in the side panel. A block an AI left "waiting on you" shows as a prompt.
+
+### Milestones
+
+The current editor keeps working until M11. The new one is built beside it, behind `?compose` on the address.
+
+| # | Work | Done looks like |
+|---|---|---|
+| **M6** | Export and import (above). Goes first, so your writing is backed up during the rebuild. | Export, delete, import: the same case study returns, images included. |
+| **M7** | **Proof.** The editor document's shape, conversion both ways, and title plus paragraphs on the page. **This is the gate.** | The sample and every test fixture convert to the editor and back unchanged. Typing on the page saves the right JSON. You try it and like the feel. |
+| **M8** | **Writing text.** Header, headings, paragraphs, lists, quotes, the key behavior above, prompts, undo and redo. | A text-only case study is written without touching the side panel. |
+| **M9** | **Adding and pasting.** The + and / menu, adding sections from the page, smart paste. | Every block type can be added where the cursor is. |
+| **M10** | **Images and structured blocks**, with their popovers: cover, hero, image, before and after, gallery, decision, metric, prototype, break, footer links. | The whole sample can be rebuilt on the page. |
+| **M11** | **Switch over.** Side panel loses its fields, drag to reorder, outline switch, old forms removed, keyboard, screen reader and contrast passes, docs. | No text field is left in the side panel. |
+
+### Risks
+
+- **One document means one bug can reach the whole case study.** Export first, conversion tests, and the M7 gate.
+- **The editor and the published page could drift apart.** The editor uses the reader's class names and stylesheet, with a test comparing the two.
+- **Typography differs slightly while writing.** The published page turns straight quotes into curly ones; the editor shows what you typed.
+- **Limits must hold while editing:** 2 to 5 decision options, 3 to 8 gallery images.
+- **New packages.** The / menu and drag handle may need Tiptap add-ons that are not installed. I will ask before installing, or write them.
+- **Untested:** Safari, Firefox, a screen reader.
+
+## M6 result (2026-12-28)
+
+**Export** (top bar, and each row of the case study list) downloads a zip: `case-study.json` and an `images/` folder. **Import a file…** (in the list) reads that zip, or a case study `.json` on its own, and opens it as a case study in this browser.
+
+- `core/zip.ts` and `core/package.ts` are the format, with no new packages. Zips compressed again by the operating system import too.
+- `editor/store/transfer.ts` moves images between the zip and browser storage. An import never overwrites: it keeps its id only if that is free.
+- Only the JSON and the images it names are unpacked. SVG is still refused (D-084), except the example's own pictures, which are already part of the editor. A picture that cannot be read is left out and named; the text still imports.
+- An image the document refers to by web address stays an address.
+- An export includes your source notes. Check before sending one to someone.
+
+Checked: export, delete and import in the in-app browser brought back the case study with its 9 images. The exported sample, unzipped with the system's `unzip`, builds the same reader page as the original. A new contrast test covers the editor's colors.
+
+Not checked: Safari and Firefox; the real download and file-picker dialogs (the browser check captured the file in the page and handed it to the file input); a zip made by Finder's Compress (simulated in a test).
+
+Not done from the M6 row: building the whole sample by hand in the editor. The round trip was tested from the sample file instead.
+
+## M7 result (2026-12-29)
+
+Add `?compose` to the editor's address. The title and paragraphs are then typed straight into the reader's page; everything else is shown as the reader shows it and cannot be typed in yet. **The gate is your call: does writing this way feel right?**
+
+- `editor/compose/shape.ts` turns a case study into one editor document and back. Text that was not touched is written back exactly as stored.
+- `editor/compose/schema.ts` fixes the page's shape and the keys: Enter, Backspace, Delete, Cmd/Ctrl+A, ids for new paragraphs.
+- `editor/compose/ComposeView.tsx` draws it in a frame with the reader's stylesheet. Bold, italic, code, link and undo work.
+- No new packages.
+
+Working in the trial: a blank case study shows each section's prompt where you type; a new paragraph is stored once it has text; pasting several paragraphs makes several.
+
+Limits of the trial:
+
+- A deletion that would take a picture, heading or other locked piece does nothing, including a selection that runs from one section into another.
+- The side panel keeps its text fields. A change made there rebuilds the page, which loses the cursor and the page's undo history.
+- The outlines that follow the side panel are not drawn in this view (M11).
+- Phone width stays the read-only preview.
+
+Checked: the sample, a blank, a new and an every-block case study convert both ways unchanged (19 tests); in the in-app browser the page's elements measured the same size as the published page's, and typing, Enter, Backspace, bold, link, undo, a two-paragraph paste and adding a block from the panel behaved. Test copies were deleted.
+
+Not checked: Safari, Firefox, a screen reader, input methods such as Japanese or Chinese, and a paste from the real clipboard.
+
+## M8 result (2026-12-29)
+
+With `?compose`, a text-only case study is now written without the side panel: title, subtitle, details, summary, section headlines, paragraphs, lists and quotes.
+
+- **Start a list or quote** by typing `- ` (or `* `), `1. ` or `> ` at the start of a paragraph.
+- **Enter** moves from each part of the header to the next and on into the first section. It adds a paragraph or list item, leaves a list from an empty item, and goes from a quote to who said it and then on.
+- **Backspace** joins paragraphs and list items, turns a first item back into a paragraph, and never joins a header part, headline or quote line to anything.
+- **Prompts:** the title, empty sections and quote lines always ask. Subtitle, details and summary ask while the header is being written, and close once it has scrolled out of view.
+- **A section with no headline** shows its label as the heading, as published. With the cursor there, it asks for a headline.
+- New files: `editor/compose/keys.ts` and `prompts.ts`. No new packages.
+
+Still locked or in the side panel: pictures, decisions, metrics, prototypes, breaks, footer links, "Shipped", bulleted or numbered on an existing list, confirming AI drafts, and adding sections (M9, M10).
+
+Checked: 35 tests of the writing view; the example's 82 elements and page height match the published page exactly; the ten case studies in this browser convert both ways unchanged; in the in-app browser a case study was typed from blank, with both shortcuts, undo, redo and bold.
+
+Not checked: Safari, Firefox, a screen reader, input methods such as Japanese or Chinese, and a paste from the real clipboard.
+
+## M9 result (2026-12-29)
+
+With `?compose`, every block type and every section can be added where the cursor is.
+
+- **`/` on an empty line** opens a menu: paragraph, list, quote, figure, before and after, gallery, decision, metric, prototype, break, and the sections not yet used. Typing narrows it; arrows, Enter and Escape work.
+- **The + beside a line** opens the same menu. It replaces an empty line, and otherwise adds below. From a headline it adds at the top of the section.
+- **A new section** goes after the one you are in, with the cursor on its headline.
+- **Pictures** ask for their files straight away. Pasting a picture adds a figure on the cursor's line.
+- **Pictures and structured blocks** open in the side panel to be filled in (until M10). One with nothing in it shows a note on the page.
+- **Smart paste:** text written as a list or quote becomes one, and lists and quotes copied from a document stay lists and quotes.
+- New files: `editor/compose/insert.ts`, `slash.ts`, `AddMenu.tsx` and `pictures.ts`. No new packages.
+
+Still to come: typing inside pictures, decisions, metrics, prototypes and footer links (M10); dragging, and removing a block from the page other than by undo (M11). Dropping files onto the page does nothing yet.
+
+Checked: tests for adding, the menu and pasting; in the in-app browser, on a blank case study that was deleted afterwards, the menu and the +, a decision, a metric, figures, before and after, a new section, undo and redo, and pasting text, a list, quotes and a picture. Your case studies and images were unchanged.
+
+Not checked: Safari, Firefox, a screen reader, input methods, the real file dialog and a paste from the real clipboard (both were simulated in the page).
+

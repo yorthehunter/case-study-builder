@@ -53,7 +53,7 @@
 | D-047 | Overlay names and descriptions are read from the same registries as the checklist and brief (`core/`), so they cannot drift. Pieces that are not registry entries (metadata strip, contents list, section label, headline, caption, quote attribution) are defined in `reader/debug.ts`. | Defaulted | Proposed | 2026-12-18 |
 | D-048 | The overlay is off until toggled, remembers its state on that device, and is exempt from the reader's design rules (its own colors, 11px tags), since it is a developer tool and never published. | Defaulted | Proposed | 2026-12-18 |
 | D-049 | Overlay tags show only the name and tier ("Caption · Authored", "Quote"), not the layer name; the layer is shown by color and named in the hover inspector. Internal names (layer, `data-cs-layer`, registry keys) are unchanged. Refines D-046. | Stated | Accepted | 2026-12-18 |
-| D-050 | The editor is structured forms beside a live preview, not in-place editing. No block-editor library (Tiptap, BlockNote) is used; the spec's library spike is dropped. In-place text editing may be added on top later without changing the document model. | Stated | Accepted | 2026-12-18 |
+| D-050 | The editor is structured forms beside a live preview, not in-place editing. No block-editor library (Tiptap, BlockNote) is used; the spec's library spike is dropped. In-place text editing may be added on top later without changing the document model. | Stated | Superseded by D-141 | 2026-12-18 |
 | D-051 | The editor is a local browser app: autosave in the browser, no accounts, no server. Work leaves the browser by Export JSON (plus an images `.zip`). Confirms D-017. | Stated | Accepted | 2026-12-18 |
 | D-052 | The first editor release is: skeleton, checklist rail, live preview; all 10 block types; images by drag or paste with caption and alt. Added because the goal needs them: autosave, export and import JSON, move up/down, add block, add section. Left out: the `/` insert menu, hint suggestions, static HTML bundle export. | Stated | Accepted | 2026-12-18 |
 | D-053 | The AI hand-off (Copy brief, import with review) stays in Phase 3, after the editor works. The brief and `pnpm check` keep working from the command line. | Stated | Accepted | 2026-12-18 |
@@ -101,7 +101,7 @@
 | D-095 | Editing a decision's options after its choice is set no longer lets the explicit choice be overridden: a choice a caller sets itself (`setDecisionChoice`) is taken as given, and only an edit to the options carries the choice along. This fixed a case found while building the form: with two empty options, typing into the first left the choice pointing at the second. | Defaulted | Proposed | 2026-12-21 |
 | D-096 | The editor becomes two columns: one outline rail (about 384px) that merges the checklist and the editors, and a full-width preview. The separate checklist rail and the middle forms column go. D-050 still holds: structured forms beside a live preview, now opened inline from the outline. Planned as M4.5. | Stated | Accepted | 2026-12-21 |
 | D-097 | Sections are selectable. Selecting one scrolls the preview to it and outlines its content with the debug outlines and tags. Items inside open for editing **one at a time**; the section's outlines stay on while an item is open, and the open item gets a stronger outline. | Stated | Accepted | 2026-12-21 |
-| D-098 | In M4.5 the preview is read-only: clicking blocks in the page does nothing, and the rail drives it. This defers the earlier idea of clicking the preview to reach a form. | Stated | Accepted | 2026-12-21 |
+| D-098 | In M4.5 the preview is read-only: clicking blocks in the page does nothing, and the rail drives it. This defers the earlier idea of clicking the preview to reach a form. | Stated | Superseded by D-141 | 2026-12-21 |
 | D-099 | Per-item actions (move up, move down, remove, confirm draft) live in a "…" menu on the open item. "Add Section" appears on hover between section cards. Section reordering is not redesigned in this pass. The hover-only Add Section is replaced by D-106; section moves are in D-107. | Stated | Accepted | 2026-12-21 |
 | D-100 | M4.5 keeps the slim top bar, keeps the rich text editor in the rail, makes the help card follow the open item, and restructures the layout first with today's styling. Matching the Figma look is a second pass after it. | Stated | Accepted | 2026-12-21 |
 | D-101 | The cover image in the mock is a **new optional page piece**, separate from the hero image: an image above the title with alt text, optional caption and a focus point to reposition it. It is added to the schema, reader, checklist, hints, brief and sample, and built first in M4.5. | Stated | Accepted | 2026-12-21 |
@@ -144,3 +144,33 @@
 | D-138 | The selected card also has a brighter border, so selection does not rest on the title's shade alone. | Defaulted | Proposed | 2026-12-22 |
 | D-139 | The "…" menu sits inside the open item's box, beside its name. | Defaulted | Proposed | 2026-12-22 |
 | D-140 | The editor follows the system's light or dark setting. The preview's own toggle stays separate. | Defaulted | Proposed | 2026-12-22 |
+| D-141 | All text is edited on the page. The side panel has no text inputs. Blocks can be added from the page, with the same choices as the panel. Replaces D-050 and D-098. | Stated | Accepted | 2026-12-28 |
+| D-142 | The page is one continuous editor document, not a separate editor per field. Changes the one-editor-per-field part of D-079. | Stated | Accepted | 2026-12-28 |
+| D-143 | Alt text, link addresses and other values the page does not show are edited in a popover on the item. | Stated | Accepted | 2026-12-28 |
+| D-144 | The side panel becomes outline and guidance: jumping, what is missing, help, and adding, reordering and removing sections and blocks. | Stated | Accepted | 2026-12-28 |
+| D-145 | A block is added with a + beside the current line or by typing / on an empty line. | Stated | Accepted | 2026-12-28 |
+| D-146 | Empty parts show a prompt where the writer is working. The title and required parts always do. | Stated | Accepted | 2026-12-28 |
+| D-147 | The debug outlines and tags stay, follow the cursor, and can be switched off. | Stated | Accepted | 2026-12-28 |
+| D-148 | The new editor includes undo and redo, smart paste and drag to reorder. | Stated | Accepted | 2026-12-28 |
+| D-149 | Export and import (M6) are built before the new editor. | Stated | Accepted | 2026-12-28 |
+| D-150 | The phone-width view stays read-only; phone-width editing was offered and not chosen. | Stated | Accepted | 2026-12-28 |
+| D-151 | The stored case-study/1 format does not change, and the old editor keeps working until the new one (behind ?compose) replaces it in M11. | Defaulted | Proposed | 2026-12-28 |
+| D-152 | Import always adds a case study and never overwrites one. It keeps its id when no stored one has it. | Defaulted | Proposed | 2026-12-28 |
+| D-153 | Import also accepts a case study .json without images, so a file written by an AI tool can be brought in. Missing images are named. | Defaulted | Proposed | 2026-12-28 |
+| D-154 | An export holds the whole document, source notes included, and only the images it names. | Defaulted | Proposed | 2026-12-28 |
+| D-155 | Import keeps D-084: SVG is refused, except the example's own pictures. | Defaulted | Proposed | 2026-12-28 |
+| D-156 | The writing view draws the reader's own page in a frame, so it looks as published. Pieces that cannot be typed in yet are shown locked. | Defaulted | Proposed | 2026-12-29 |
+| D-157 | Typing never removes a locked piece: a deletion that would take one does nothing. Cmd/Ctrl+A selects the current paragraph or title only. | Defaulted | Proposed | 2026-12-29 |
+| D-158 | A new paragraph is stored once it has text. Untouched text is written back exactly as stored. | Defaulted | Proposed | 2026-12-29 |
+| D-159 | During the trial the side panel keeps its fields. A change there rebuilds the page, losing the cursor and the page's undo history. | Defaulted | Proposed | 2026-12-29 |
+| D-160 | Undo and redo, and a cursor between two pictures, are in the trial; the plan had undo in M8. | Defaulted | Proposed | 2026-12-29 |
+| D-161 | Lists and quotes are started by typing "- ", "1. " or "> " at the start of a paragraph, ahead of the + and / menu. | Defaulted | Proposed | 2026-12-29 |
+| D-162 | Empty subtitle, details and summary show while the header is being written, and close once it has scrolled out of view, so nothing moves under the pointer. | Defaulted | Proposed | 2026-12-29 |
+| D-163 | A section with no headline shows its label as the heading; the headline prompt appears with the cursor there. | Defaulted | Proposed | 2026-12-29 |
+| D-164 | Backspace and Delete never join header parts, headlines or quote lines. A first list item turns back into a paragraph; a paragraph under a list joins its last item. | Defaulted | Proposed | 2026-12-29 |
+| D-165 | A section added from the page goes after the one holding the cursor. | Defaulted | Proposed | 2026-12-29 |
+| D-166 | Adding replaces an empty line, else goes below it; from a headline it goes to the top of the section. Neighboring metrics share a row. | Defaulted | Proposed | 2026-12-29 |
+| D-167 | Until M10, a picture or structured block added on the page opens in the side panel to be filled in. | Defaulted | Proposed | 2026-12-29 |
+| D-168 | "/" opens only on an empty paragraph. The menu offers the side panel's block types and the sections not yet used. | Defaulted | Proposed | 2026-12-29 |
+| D-169 | Pasted plain lists and quotes become blocks and headings become paragraphs; formatted lists and quotes stay as they are. | Defaulted | Proposed | 2026-12-29 |
+

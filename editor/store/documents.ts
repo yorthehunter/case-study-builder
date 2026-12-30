@@ -338,6 +338,31 @@ export function createDocumentStore(options: StoreOptions) {
       return true;
     },
 
+    /**
+     * Add a case study that came from a file, and open it. It keeps its id unless
+     * a stored one already has it, so nothing is ever overwritten. `prepare` runs
+     * first with the id it will have (to store its images); if it fails, nothing
+     * is added. Resolves to false when it was not added; see `problem`.
+     */
+    async importDoc(doc: CaseStudyDoc, prepare: (id: string) => Promise<void>): Promise<boolean> {
+      if (!(await flush())) {
+        set({ problem: LEAVE_BLOCKED });
+        return false;
+      }
+      try {
+        const id = (await storage.get(doc.id)) ? options.newId() : doc.id;
+        await prepare(id);
+        const record: DocRecord = { id, doc: { ...doc, id }, updatedAt: now() };
+        await storage.put(record);
+        upsertSummary(record);
+        await openRecord(record, id);
+      } catch (e) {
+        set({ problem: `Could not import the case study: ${e instanceof Error ? e.message : String(e)}` });
+        return false;
+      }
+      return true;
+    },
+
     /** Delete a document. If it is the open one, open the newest other, or start a blank one. */
     async remove(id: string) {
       if (id === state.currentId) {

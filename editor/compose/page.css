@@ -1,0 +1,111 @@
+/* What the writing view adds on top of the reader's stylesheet: ProseMirror's
+ * own needs, the empty prompts, and a hint on the pieces that cannot be typed
+ * in yet. Uses the reader's tokens only. */
+
+html {
+  /* The view keeps its own place when empty lines close above the window. */
+  overflow-anchor: none;
+}
+
+.ProseMirror {
+  position: relative;
+  outline: none;
+  /* Not break-spaces: it wraps lines earlier than the published page does. */
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  caret-color: var(--text);
+}
+/* The reader's HTML has line breaks between its tags, which must not show. */
+.ProseMirror [data-locked] {
+  white-space: normal;
+  cursor: default;
+}
+.ProseMirror figure[data-locked]:hover,
+.ProseMirror div[data-locked]:hover,
+.ProseMirror section[data-locked]:hover,
+.ProseMirror footer[data-locked]:hover {
+  outline: 1px dashed var(--muted);
+  outline-offset: 4px;
+}
+
+/* Prompts on empty lines. Wrapped lines carry theirs on the element that holds the text.
+ * The float is as tall as its words, so a prompt of two lines does not run into what
+ * follows, and the margin gives the cursor the start of the line. */
+.ProseMirror :is(h1, h2, p, figcaption).is-empty,
+.ProseMirror .is-empty > :is(p, dd) {
+  display: flow-root;
+}
+.ProseMirror :is(h1, h2, p, li, figcaption).is-empty::before,
+.ProseMirror .is-empty > :is(p, dd)::before {
+  content: attr(data-placeholder);
+  float: left;
+  width: 100%;
+  margin-right: -100%;
+  pointer-events: none;
+  color: var(--text-2);
+  font-style: italic;
+  font-weight: 400;
+}
+.ProseMirror .is-empty > :is(p, dd)::before {
+  content: attr(data-prompt);
+}
+.ProseMirror .is-empty.is-waiting > :is(p, dd)::before {
+  content: "Waiting on you";
+}
+
+/* A section with no headline reads as published: its label is the heading, and
+ * the small label above waits until the headline is being written. */
+.ProseMirror:not(.ProseMirror-focused) h2.is-empty::before,
+.ProseMirror h2.is-empty:not(.is-current)::before {
+  content: attr(data-label);
+  color: inherit;
+  font-style: normal;
+  font-weight: inherit;
+}
+.ProseMirror .cs-eyebrow:has(+ h2.is-empty:not(.is-current)),
+.ProseMirror:not(.ProseMirror-focused) .cs-eyebrow:has(+ h2.is-empty) {
+  display: none;
+}
+.ProseMirror .cs-eyebrow:has(+ h2.is-empty:not(.is-current)) + h2 {
+  margin-top: 0.3rem;
+}
+
+/* Empty lines of the header show only while it is being written. */
+.ProseMirror:not([data-header]) > .cs-header > .cs-subtitle.is-empty:not(.is-waiting),
+.ProseMirror:not([data-header]) > .cs-summary.is-empty:not(.is-waiting),
+.ProseMirror:not([data-header]) > .cs-meta > div.is-empty:not(.is-waiting),
+.ProseMirror:not([data-header]) > .cs-meta:not(:has(> div:not(.is-empty), > div.is-waiting)) {
+  display: none;
+}
+
+.compose-off {
+  padding: 0.75rem 1rem;
+  border: 1px dashed var(--rule);
+  border-radius: 10px;
+  font: 400 var(--step-small) / 1.4 var(--font-ui);
+  color: var(--text-2);
+}
+
+img.ProseMirror-separator {
+  display: inline !important;
+  border: none !important;
+  margin: 0 !important;
+}
+
+/* A cursor between two pieces that hold no text, where typing starts a paragraph. */
+.ProseMirror-gapcursor {
+  display: none;
+  pointer-events: none;
+  position: relative;
+}
+.ProseMirror-gapcursor::after {
+  content: "";
+  display: block;
+  position: absolute;
+  top: -2px;
+  width: 1.25rem;
+  border-top: 2px solid var(--text);
+}
+.ProseMirror-focused .ProseMirror-gapcursor {
+  display: block;
+}

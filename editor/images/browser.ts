@@ -8,7 +8,7 @@ import { idbImageStorage } from '../store/idb';
 import { createImageLibrary, type LibraryState } from './library';
 
 /** Read the size the way the preview will draw it (including any rotation the file asks for). */
-function measure(blob: Blob): Promise<{ width: number; height: number }> {
+export function measure(blob: Blob): Promise<{ width: number; height: number }> {
   return new Promise((resolve, reject) => {
     const url = URL.createObjectURL(blob);
     const img = new Image();
@@ -25,8 +25,10 @@ function measure(blob: Blob): Promise<{ width: number; height: number }> {
   });
 }
 
+export const imageStorage = idbImageStorage();
+
 export const imageLibrary = createImageLibrary({
-  storage: idbImageStorage(),
+  storage: imageStorage,
   measure,
   makeUrl: (blob) => URL.createObjectURL(blob),
   revokeUrl: (url) => URL.revokeObjectURL(url),

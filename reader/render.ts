@@ -141,7 +141,7 @@ function renderDecision(b: BlockOf<'decision'>): string {
   const hid = `d-${b.id}`;
   const options = b.options
     .map((o) => {
-      const chosen = o.label === b.choice;
+      const chosen = b.choice !== '' && o.label === b.choice; // blank options match a blank choice
       return `<li${chosen ? ' class="is-chosen"' : ''}>${
         chosen ? '<span class="cs-chosen">Chosen</span>' : ''
       }<strong>${inlineHtml(o.label)}</strong>${o.note ? ` <span class="cs-option-note">${inlineHtml(o.note)}</span>` : ''}</li>`;
@@ -182,7 +182,7 @@ function renderPrototype(b: BlockOf<'prototype'>): string {
 }
 
 /** Consecutive metric blocks form one row. */
-function renderBlocks(blocks: Block[], debug = false): string {
+export function renderBlocks(blocks: Block[], debug = false): string {
   const out: string[] = [];
   let metricRun: BlockOf<'metric'>[] = [];
   const flush = () => {

@@ -2,7 +2,7 @@
 
 A web-based builder for product design case studies. It guides the writer through the right content (a checklist of required, recommended, and optional sections), offers the right page pieces (title, subtitle, metadata, key metrics, and so on), and publishes one opinionated, highly readable layout. It is AI-ready (structured schema, brief export, import with review) but contains no AI itself.
 
-**Status:** Phase 1 done (core logic and the reader page). The editor is under way (`docs/editor-plan.md`): M0 (preview check), M1 (document operations, saving, live preview) and M2 (frame forms and the checklist) and M3 (sections, and paragraph, list, quote and break blocks) and M5 (images: the hero, figures, before/after and galleries, added by drop, paste or choosing a file) are done. Decisions, metrics and prototypes (M4) are done too, so every block type can be edited. The editor is now an outline of the page beside the preview (M4.5). Export and import (M6) are next.
+**Status:** Phase 1 done (core logic and the reader page). The editor is under way (`docs/editor-plan.md`): M0 (preview check), M1 (document operations, saving, live preview) and M2 (frame forms and the checklist) and M3 (sections, and paragraph, list, quote and break blocks) and M5 (images: the hero, figures, before/after and galleries, added by drop, paste or choosing a file) are done. Decisions, metrics and prototypes (M4) are done too, so every block type can be edited. The editor is now an outline of the page beside the preview (M4.5). A case study can be exported as a zip of its text and images and imported again (M6). Writing directly on the page is being built: add `?compose` to the editor's address to type the header, headlines, paragraphs, lists and quotes into the page itself (M8). Blocks, pictures and sections are added there with `/` on an empty line or the + beside a line, and pasted lists, quotes and pictures become blocks (M9). Filling in pictures and structured blocks on the page comes next (M10, M11).
 
 - [Product spec](docs/product-spec.md)
 - [Decision log](docs/decision-log.md)
@@ -19,6 +19,7 @@ pnpm check path/to/case-study.json   # what is missing, warnings, suggestions
 pnpm build:debug  # like build, but the page gets a Debug button that outlines and names every part
 pnpm dev          # the editor (in progress) at http://localhost:4410; saves in your browser
 pnpm build:editor # builds the editor to dist-editor/
+# An export from the editor, unzipped, is what `pnpm check` and `pnpm build:reader` read.
 pnpm typecheck
 ```
 
